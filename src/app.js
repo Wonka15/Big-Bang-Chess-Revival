@@ -12,7 +12,7 @@ const ui={
  moon:document.querySelector("#moon-state")
 };
 let game,scene,camera,renderer,controls,raycaster,pointer;
-let boardGroup,pieceGroup,markerGroup;
+let boardGroup,pieceGroup,markerGroup,starfield,resizeScene;
 // 🟩 TURN LIGHTS: these lights follow the Sun side / Moon side turn.
 let sunTurnLight,moonTurnLight,sunBackdropGlow,moonBackdropGlow;
 let lightingFrame=null,lastLightingSide=null;
@@ -22,6 +22,10 @@ let startupStage="Loading the game";
 
 const squareSize=1,boardY=.18;
 const piecePrototypeCache=new Map();
+// 🟩 PERFORMANCE SETTINGS: Eco, Balanced, and Quality adjust rendering cost.
+// 🟪 TIP: Eco is a good starting point for older phones and laptops.
+const performanceSettings={mode:'balanced',stars:true,glow:true};
+try{performanceSettings.mode=localStorage.getItem('bbc-performance')||'balanced';performanceSettings.stars=localStorage.getItem('bbc-stars')!=='false';performanceSettings.glow=localStorage.getItem('bbc-glow')!=='false'}catch(_storageError){}
 function drawFrame(){if(renderer&&scene&&camera)renderer.render(scene,camera)}
 
 // 🟦 MATERIALS & PIECES: reusable low-poly shapes keep the scene lightweight.
@@ -69,50 +73,24 @@ function makeStars(){
  const count=850,positions=new Float32Array(count*3);
  for(let i=0;i<count;i++){const radius=THREE.MathUtils.randFloat(8,27),theta=Math.random()*Math.PI*2,phi=Math.acos(THREE.MathUtils.randFloat(-1,1));positions[i*3]=radius*Math.sin(phi)*Math.cos(theta);positions[i*3+1]=radius*Math.cos(phi);positions[i*3+2]=radius*Math.sin(phi)*Math.sin(theta)}
  const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.BufferAttribute(positions,3));
- const starfield=new THREE.Points(geo,new THREE.PointsMaterial({color:0xc5d0ef,size:.035,transparent:true,opacity:.75}));scene.add(starfield);
+ starfield=new THREE.Points(geo,new THREE.PointsMaterial({color:0xc5d0ef,size:.035,transparent:true,opacity:.75}));scene.add(starfield);
 }
 
-// 🟩 TURN LIGHTING: fade between warm sunlight and cool moonlight.
-// This runs only when the player changes, so phones do not need a constant animation loop.
-function updateTurnLighting(whiteToMove){
- const side=whiteToMove?"white":"black";
- if(side===lastLightingSide)return;
- lastLightingSide=side;
- if(lightingFrame!==null)cancelAnimationFrame(lightingFrame);
- const sunTarget=whiteToMove?5.2:0.35;
- const moonTarget=whiteToMove?0.35:4.6;
- const sunGlowTarget=whiteToMove?22:3;
- const moonGlowTarget=whiteToMove?3:17;
- const from={
-  sun:sunTurnLight.intensity,moon:moonTurnLight.intensity,
-  sunGlow:sunBackdropGlow.intensity,moonGlow:moonBackdropGlow.intensity
- };
- const started=performance.now(),duration=520;
- function fade(now){
-  const progress=Math.min(1,(now-started)/duration);
-  const eased=progress*progress*(3-2*progress);
-  sunTurnLight.intensity=THREE.MathUtils.lerp(from.sun,sunTarget,eased);
-  moonTurnLight.intensity=THREE.MathUtils.lerp(from.moon,moonTarget,eased);
-  sunBackdropGlow.intensity=THREE.MathUtils.lerp(from.sunGlow,sunGlowTarget,eased);
-  moonBackdropGlow.intensity=THREE.MathUtils.lerp(from.moonGlow,moonGlowTarget,eased);
-  drawFrame();
-  if(progress<1)lightingFrame=requestAnimationFrame(fade);
-  else lightingFrame=null;
- }
- lightingFrame=requestAnimationFrame(fade);
-}
+// 🟩 DUAL CELESTIAL LIGHTING: both sides stay illuminated throughout the match.
+// 🟪 TIP: Turn changes update the labels only; the Sun and Moon lights remain on.
+function updateTurnLighting(){ drawFrame(); }
 
 function makeBackdrop(){
  const sun=new THREE.Mesh(new THREE.SphereGeometry(.62,32,24),new THREE.MeshBasicMaterial({color:0xffc66e}));sun.position.set(-6,4,-5);scene.add(sun);
- sunBackdropGlow=new THREE.PointLight(0xffbd69,0,24);sunBackdropGlow.position.copy(sun.position);scene.add(sunBackdropGlow);
+ sunBackdropGlow=new THREE.PointLight(0xffbd69,18,24);sunBackdropGlow.position.copy(sun.position);scene.add(sunBackdropGlow);
  const moon=new THREE.Mesh(new THREE.SphereGeometry(.52,32,24),new THREE.MeshStandardMaterial({color:0xc1c8ed,emissive:0x454c8d,emissiveIntensity:.8,roughness:.7}));moon.position.set(6,3,-4);scene.add(moon);
- moonBackdropGlow=new THREE.PointLight(0x8797ef,0,18);moonBackdropGlow.position.copy(moon.position);scene.add(moonBackdropGlow);
+ moonBackdropGlow=new THREE.PointLight(0x8797ef,14,18);moonBackdropGlow.position.copy(moon.position);scene.add(moonBackdropGlow);
  // 🟩 GREEN: Each spotlight is aimed at its side of the board, not at the camera.
  // 🟪 TIP: intensity 0 means the light starts off; updateTurnLighting() fades it in.
- sunTurnLight=new THREE.SpotLight(0xffd18a,0,25,Math.PI/3,0.72,1.4);
+ sunTurnLight=new THREE.SpotLight(0xffd18a,2.8,25,Math.PI/3,0.72,1.4);
  sunTurnLight.position.set(-5,9,6);sunTurnLight.target.position.set(0,0.15,2.7);
  scene.add(sunTurnLight,sunTurnLight.target);
- moonTurnLight=new THREE.SpotLight(0xaabaff,0,25,Math.PI/3,0.72,1.4);
+ moonTurnLight=new THREE.SpotLight(0xaabaff,2.6,25,Math.PI/3,0.72,1.4);
  moonTurnLight.position.set(5,9,-6);moonTurnLight.target.position.set(0,0.15,-2.7);
  scene.add(moonTurnLight,moonTurnLight.target);
 }
@@ -138,8 +116,8 @@ function initScene(){
  const fill=new THREE.DirectionalLight(0x8799ff,2.3);fill.position.set(7,6,-6);scene.add(fill);
  makeStars();makeBackdrop();makeBoard();pieceGroup=new THREE.Group();scene.add(pieceGroup);markerGroup=new THREE.Group();scene.add(markerGroup);
  raycaster=new THREE.Raycaster();pointer=new THREE.Vector2();
- const resize=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);drawFrame()};
- new ResizeObserver(resize).observe(host);resize();
+ resizeScene=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);drawFrame()};
+ new ResizeObserver(resizeScene).observe(host);resizeScene();
  controls.addEventListener("change",drawFrame);
  renderer.domElement.addEventListener("pointerdown",event=>{pointerStart={x:event.clientX,y:event.clientY};});
  renderer.domElement.addEventListener("pointerup",event=>{
@@ -222,6 +200,49 @@ function onBoardPointer(event){
  else{selected=null;targets=[];ui.hint.textContent="No friendly piece on "+square.toUpperCase()+". Tap one of your pieces."}
  renderMarkers();drawFrame();
 }
+
+function applyPerformanceMode(mode){
+ if(!['eco','balanced','quality'].includes(mode))mode='balanced';
+ performanceSettings.mode=mode;
+ const compact=matchMedia('(max-width: 850px)').matches;
+ const cap=mode==='eco'?1:mode==='quality'?2:(compact?1.35:1.6);
+ if(renderer)renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,cap));
+ if(resizeScene)resizeScene();
+ try{localStorage.setItem('bbc-performance',mode)}catch(_storageError){}
+ document.querySelectorAll('[data-performance]').forEach(button=>{
+  const active=button.dataset.performance===mode;
+  button.classList.toggle('selected',active);button.setAttribute('aria-pressed',String(active));
+ });
+}
+function applySceneToggles(){
+ if(starfield)starfield.visible=performanceSettings.stars;
+ const glow=performanceSettings.glow;
+ if(sunBackdropGlow)sunBackdropGlow.intensity=glow?18:0;
+ if(moonBackdropGlow)moonBackdropGlow.intensity=glow?14:0;
+ if(sunTurnLight)sunTurnLight.intensity=glow?2.8:1.5;
+ if(moonTurnLight)moonTurnLight.intensity=glow?2.6:1.5;
+ const sb=document.querySelector('#stars-toggle'),gb=document.querySelector('#glow-toggle');
+ if(sb){sb.classList.toggle('selected',performanceSettings.stars);sb.setAttribute('aria-pressed',String(performanceSettings.stars))}
+ if(gb){gb.classList.toggle('selected',performanceSettings.glow);gb.setAttribute('aria-pressed',String(performanceSettings.glow))}
+ try{localStorage.setItem('bbc-stars',String(performanceSettings.stars));localStorage.setItem('bbc-glow',String(performanceSettings.glow))}catch(_storageError){}
+ drawFrame();
+}
+function wireExperienceControls(){
+ document.querySelectorAll('[data-performance]').forEach(button=>button.addEventListener('click',()=>applyPerformanceMode(button.dataset.performance)));
+ document.querySelector('#stars-toggle').addEventListener('click',()=>{performanceSettings.stars=!performanceSettings.stars;applySceneToggles()});
+ document.querySelector('#glow-toggle').addEventListener('click',()=>{performanceSettings.glow=!performanceSettings.glow;applySceneToggles()});
+ applyPerformanceMode(performanceSettings.mode);applySceneToggles();
+ const audio=document.querySelector('#classical-radio');
+ document.querySelectorAll('[data-station]').forEach(button=>button.addEventListener('click',()=>{
+  audio.src=button.dataset.stream;audio.load();
+  document.querySelectorAll('[data-station]').forEach(item=>{const active=item===button;item.classList.toggle('selected',active);item.setAttribute('aria-pressed',String(active))});
+  document.querySelector('#radio-station-name').textContent=button.dataset.station;
+  document.querySelector('#radio-status').textContent='Live stream selected · press Play';
+ }));
+ audio.addEventListener('playing',()=>document.querySelector('#radio-status').textContent='On air · live classical radio');
+ audio.addEventListener('error',()=>document.querySelector('#radio-status').textContent='Stream unavailable here · try the station website.');
+}
+
 function reset(){game.reset();selected=null;targets=[];ui.hint.textContent="A new cosmic match. You are Sun; Moon replies automatically.";render()}
 document.querySelector("#reset-game").addEventListener("click",reset);
 
@@ -232,7 +253,7 @@ async function start(){
  startupStage="Loading the Rust/WebAssembly chess engine";
  await init();game=new ChessEngine();
  startupStage="Starting the phone graphics (WebGL 2)";
- initScene();startupStage="Drawing the chessboard";render();
+ initScene();wireExperienceControls();startupStage="Drawing the chessboard";render();
 }
 start().catch(error=>{
  console.error("Big Bang Chess startup failed during: "+startupStage,error);
