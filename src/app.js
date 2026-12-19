@@ -317,6 +317,7 @@ async function playMoonTurn(){
  if(moved){
   const after=game.moveHistory(),last=after[after.length-1];
   renderPieces();renderMarkers();renderUI();
+  ui.hint.textContent="Moon played "+last.slice(0,2).toUpperCase()+" → "+last.slice(2,4).toUpperCase()+". Your turn, Sun.";
   await animatePieceFrom(last.slice(0,2),last.slice(2,4));
  }else render();
  if(sequence!==turnSequence)return;
