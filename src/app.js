@@ -69,11 +69,54 @@ function makeBoard(){
  }
  const rim=new THREE.Mesh(new THREE.BoxGeometry(8.65,.06,8.65),makeMaterial(0x8d6a4b,.8,.25));rim.position.y=-.22;boardGroup.add(rim);
 }
+// 🟩 DISTANT STARFIELD: each tiny star has its own phase and gentle twinkle speed.
+// 🟪 TIP: The shader animates 850 points together in one draw call to keep it light on phones.
+let starMaterial=null,starAnimationFrame=0,starClockStart=0;
 function makeStars(){
- const count=850,positions=new Float32Array(count*3);
- for(let i=0;i<count;i++){const radius=THREE.MathUtils.randFloat(8,27),theta=Math.random()*Math.PI*2,phi=Math.acos(THREE.MathUtils.randFloat(-1,1));positions[i*3]=radius*Math.sin(phi)*Math.cos(theta);positions[i*3+1]=radius*Math.cos(phi);positions[i*3+2]=radius*Math.sin(phi)*Math.sin(theta)}
- const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.BufferAttribute(positions,3));
- starfield=new THREE.Points(geo,new THREE.PointsMaterial({color:0xc5d0ef,size:.035,transparent:true,opacity:.75}));scene.add(starfield);
+ const count=850,positions=new Float32Array(count*3),phases=new Float32Array(count),strengths=new Float32Array(count);
+ for(let i=0;i<count;i++){
+  const radius=THREE.MathUtils.randFloat(8,27),theta=Math.random()*Math.PI*2,phi=Math.acos(THREE.MathUtils.randFloat(-1,1));
+  positions[i*3]=radius*Math.sin(phi)*Math.cos(theta);positions[i*3+1]=radius*Math.cos(phi);positions[i*3+2]=radius*Math.sin(phi)*Math.sin(theta);
+  phases[i]=Math.random()*Math.PI*2;strengths[i]=THREE.MathUtils.randFloat(.35,1);
+ }
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute("position",new THREE.BufferAttribute(positions,3));
+ geo.setAttribute("aPhase",new THREE.BufferAttribute(phases,1));
+ geo.setAttribute("aStrength",new THREE.BufferAttribute(strengths,1));
+ starMaterial=new THREE.ShaderMaterial({
+  transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+  uniforms:{uTime:{value:0}},
+  vertexShader:`attribute float aPhase;attribute float aStrength;uniform float uTime;varying float vAlpha;
+   void main(){
+    float shimmer=0.5+0.5*sin(uTime*(0.65+aStrength*0.85)+aPhase);
+    vAlpha=(0.12+0.42*shimmer)*aStrength;
+    vec4 mvPosition=modelViewMatrix*vec4(position,1.0);
+    gl_Position=projectionMatrix*mvPosition;
+    gl_PointSize=1.0+1.25*shimmer;
+   }`,
+  fragmentShader:`varying float vAlpha;
+   void main(){
+    vec2 p=gl_PointCoord-vec2(0.5);
+    float circle=1.0-smoothstep(0.18,0.5,length(p));
+    gl_FragColor=vec4(0.72,0.80,1.0,vAlpha*circle);
+   }`
+ });
+ starfield=new THREE.Points(geo,starMaterial);scene.add(starfield);
+}
+function animateStars(now){
+ if(!performanceSettings.stars||!starMaterial||!renderer)return;
+ if(!starClockStart)starClockStart=now;
+ starMaterial.uniforms.uTime.value=(now-starClockStart)*0.001;
+ drawFrame();
+ starAnimationFrame=requestAnimationFrame(animateStars);
+}
+function startStarTwinkle(){
+ if(!performanceSettings.stars||starAnimationFrame)return;
+ starClockStart=0;starAnimationFrame=requestAnimationFrame(animateStars);
+}
+function stopStarTwinkle(){
+ if(starAnimationFrame)cancelAnimationFrame(starAnimationFrame);
+ starAnimationFrame=0;
 }
 
 // 🟩 DUAL CELESTIAL LIGHTING: both sides stay illuminated throughout the match.
@@ -216,6 +259,7 @@ function applyPerformanceMode(mode){
 }
 function applySceneToggles(){
  if(starfield)starfield.visible=performanceSettings.stars;
+ if(performanceSettings.stars)startStarTwinkle();else stopStarTwinkle();
  const glow=performanceSettings.glow;
  if(sunBackdropGlow)sunBackdropGlow.intensity=glow?18:0;
  if(moonBackdropGlow)moonBackdropGlow.intensity=glow?14:0;
