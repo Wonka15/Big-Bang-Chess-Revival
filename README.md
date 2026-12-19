@@ -39,7 +39,7 @@ Open `http://localhost:8000`.
 
 ### Current engine scope
 
-The Rust engine enforces legal chess moves and handles check, checkmate, and stalemate. The move journal currently displays coordinate notation, and pawn promotion defaults to a queen. Draw claims, repetition tracking, the 50-move rule, and a promotion chooser are follow-up work.
+The Rust engine enforces legal chess moves and handles check, checkmate, and stalemate. Sun (White) can play against the built-in Moon (Black) computer opponent, which replies automatically with a lightweight material-search strategy. The move journal currently displays coordinate notation, and pawn promotion defaults to a queen. Draw claims, repetition tracking, the 50-move rule, and a promotion chooser are follow-up work.
 
 ## Native macOS app
 
@@ -134,7 +134,10 @@ The browser and Tauri desktop shell share the same Three.js 3D scene in `src/app
 - Browser and desktop use the same `index.html`, `src/styles.css`, and `src/app.js`.
 - Three.js is currently loaded from jsDelivr through the browser import map, so the first 3D launch requires an internet connection. A future packaging pass can vendor Three.js locally for offline play.
 - Pawn promotion currently defaults to a queen.
-- Undo, computer opponent, online multiplayer, and move-piece animation are not part of this first 3D pass.
+- Both celestial spotlights remain active at once: warm Sun light falls over White's side and cool Moon light over Black's side.
+- The browser includes Eco, Balanced, and Quality render presets, plus independent Starfield and Celestial Glow toggles. Settings are remembered locally when browser storage is available.
+- A built-in live Radio Classique player streams classical music. The station's live playlist changes over time; it is not a Debussy-only channel. Use the station link in the game to see its current playlist.
+- Online multiplayer, undo, and move-piece animation remain follow-up work.
 - The current GitHub Pages and macOS workflows build the same frontend for the browser and Tauri app. A successful workflow run and physical device testing are still required before calling the release verified.
 
 
