@@ -53,6 +53,9 @@ jobs:
       - name: Install Tauri CLI
         run: cargo install tauri-cli --version "^2" --locked
 
+      - name: Generate platform app icons
+        run: cargo tauri icon assets/brand-mark.svg
+
       - name: Build macOS DMG
         run: cargo tauri build --target ${{ matrix.rust_target }} --bundles dmg
         working-directory: src-tauri
