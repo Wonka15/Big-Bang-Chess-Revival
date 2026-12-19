@@ -15,6 +15,7 @@ let game,scene,camera,renderer,controls,raycaster,pointer;
 let boardGroup,pieceGroup,markerGroup,starfield,resizeScene;
 // 🟩 TURN LIGHTS: these lights follow the Sun side / Moon side turn.
 let sunTurnLight,moonTurnLight,sunBackdropGlow,moonBackdropGlow;
+let ambientLight,sunKeyLight,moonFillLight;
 let lightingFrame=null,lastLightingSide=null;
 let selected=null,targets=[],flipped=false;
 // 🟩 TURN ANIMATION: pause input while the camera gives Moon its own turn.
@@ -178,9 +179,9 @@ function initScene(){
  renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
  host.innerHTML="";host.append(renderer.domElement);
  controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=false;controls.minDistance=7;controls.maxDistance=19;controls.maxPolarAngle=Math.PI*.48;controls.target.set(0,.1,0);controls.enablePan=false;
- scene.add(new THREE.HemisphereLight(0xc8d5ff,0x242033,2.1));
- const key=new THREE.DirectionalLight(0xffe0b1,2.4);key.position.set(-5,10,7);scene.add(key);
- const fill=new THREE.DirectionalLight(0x8799ff,2.3);fill.position.set(7,6,-6);scene.add(fill);
+ ambientLight=new THREE.HemisphereLight(0xc8d5ff,0x242033,2.1);scene.add(ambientLight);
+ sunKeyLight=new THREE.DirectionalLight(0xffe0b1,2.4);sunKeyLight.position.set(-5,10,7);scene.add(sunKeyLight);
+ moonFillLight=new THREE.DirectionalLight(0x8799ff,2.3);moonFillLight.position.set(7,6,-6);scene.add(moonFillLight);
  makeStars();makeBackdrop();makeBoard();pieceGroup=new THREE.Group();scene.add(pieceGroup);markerGroup=new THREE.Group();scene.add(markerGroup);
  raycaster=new THREE.Raycaster();pointer=new THREE.Vector2();
  resizeScene=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);drawFrame()};
@@ -286,6 +287,28 @@ function animateCameraTo(destination,duration=2500){
   requestAnimationFrame(tick);
  });
 }
+// 🟩 CELESTIAL LIGHTING: fade the Sun down and let Moon's cool light take over.
+ // 🟪 TIP: The board dims gradually, so the turn change feels atmospheric rather than abrupt.
+function animateTurnLighting(moonSide,duration=1050){
+ const values=[
+  [sunBackdropGlow,sunBackdropGlow?.intensity??0,moonSide?0:16],
+  [sunTurnLight,sunTurnLight?.intensity??0,moonSide?.08:3.1],
+  [ambientLight,ambientLight?.intensity??0,moonSide?.55:2.1],
+  [sunKeyLight,sunKeyLight?.intensity??0,moonSide?.18:2.4],
+  [moonFillLight,moonFillLight?.intensity??0,moonSide?2.8:2.3],
+  [moonTurnLight,moonTurnLight?.intensity??0,moonSide?3.5:2.6]
+ ];
+ return new Promise(resolve=>{
+  const began=performance.now();
+  const tick=now=>{
+   const raw=Math.min(1,(now-began)/duration),t=raw*raw*(3-2*raw);
+   for(const [light,from,to] of values)if(light)light.intensity=THREE.MathUtils.lerp(from,to,t);
+   drawFrame();
+   if(raw<1)requestAnimationFrame(tick);else resolve();
+  };
+  requestAnimationFrame(tick);
+ });
+}
 function animatePieceFrom(from,to,duration=680){
  const model=pieceGroup.children.find(item=>item.userData.square===to);
  if(!model)return Promise.resolve();
@@ -310,7 +333,10 @@ async function playMoonTurn(){
  whiteCameraPosition=camera.position.clone();
  ui.turn.textContent="MOON WAKING UP";ui.status.textContent="The Moon stirs in its sleep…";
  ui.moon.textContent="WAKING UP";ui.hint.textContent="A little cosmic stretch… the Moon is waking from hibernation.";
- await animateCameraTo(new THREE.Vector3(-whiteCameraPosition.x,whiteCameraPosition.y,-whiteCameraPosition.z));
+ await Promise.all([
+  animateCameraTo(new THREE.Vector3(-whiteCameraPosition.x,whiteCameraPosition.y,-whiteCameraPosition.z)),
+  animateTurnLighting(true,1550)
+ ]);
  if(sequence!==turnSequence)return;
  ui.turn.textContent="MOON IS PUZZLED";ui.status.textContent="Hmm… what is Sun planning?";
  ui.moon.textContent="PUZZLED";ui.hint.textContent="Moon is rubbing its sleepy eyes and puzzling over your move…";
@@ -329,7 +355,7 @@ async function playMoonTurn(){
  }else render();
  if(sequence!==turnSequence)return;
  await new Promise(resolve=>setTimeout(resolve,300));
- if(whiteCameraPosition)await animateCameraTo(whiteCameraPosition,2500);
+ if(whiteCameraPosition)await Promise.all([animateCameraTo(whiteCameraPosition,2500),animateTurnLighting(false,1550)]);
  if(sequence!==turnSequence)return;
  whiteCameraPosition=null;turnTransition=false;controls.enabled=true;render();
 }
