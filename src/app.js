@@ -80,7 +80,7 @@ function coord(square){const file=square.charCodeAt(0)-97,rank=Number(square[1])
 function squareAt(x,z){const file=Math.round(x/squareSize+3.5),rank=Math.round(3.5-z/squareSize);if(file<0||file>7||rank<0||rank>7)return null;return String.fromCharCode(97+file)+rank;}
 function makeBoard(){
  boardGroup=new THREE.Group();scene.add(boardGroup);
- const base=new THREE.Mesh(new THREE.BoxGeometry(8.45,.32,8.45),makeMaterial(0x151b2b,.65,.32));base.position.y=0;base.receiveShadow=true;base.castShadow=true;boardGroup.add(base);
+ const base=new THREE.Mesh(new THREE.BoxGeometry(8.45,.32,8.45),makeMaterial(0x151b2b,.65,.32));base.position.y=0;boardGroup.add(base);
  const edge=new THREE.Mesh(new THREE.BoxGeometry(8.55,.1,8.55),makeMaterial(0x9d744b,.72,.26,0x241407));edge.position.y=-.17;boardGroup.add(edge);
  const light=makeMaterial(0xc9bda6,.18,.45),dark=makeMaterial(0x454c70,.32,.38);
  const tileGeometry=new THREE.BoxGeometry(.995,.07,.995);
@@ -112,20 +112,20 @@ function initScene(){
  renderer.shadowMap.enabled=false;
  renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
  host.innerHTML="";host.append(renderer.domElement);
- controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.075;controls.minDistance=7;controls.maxDistance=19;controls.maxPolarAngle=Math.PI*.48;controls.target.set(0,.1,0);controls.enablePan=false;
+ controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=false;controls.minDistance=7;controls.maxDistance=19;controls.maxPolarAngle=Math.PI*.48;controls.target.set(0,.1,0);controls.enablePan=false;
  scene.add(new THREE.HemisphereLight(0xc8d5ff,0x242033,2.1));
  const key=new THREE.DirectionalLight(0xffe0b1,2.4);key.position.set(-5,10,7);scene.add(key);
  const fill=new THREE.DirectionalLight(0x8799ff,2.3);fill.position.set(7,6,-6);scene.add(fill);
  makeStars();makeBackdrop();makeBoard();pieceGroup=new THREE.Group();scene.add(pieceGroup);markerGroup=new THREE.Group();scene.add(markerGroup);
  raycaster=new THREE.Raycaster();pointer=new THREE.Vector2();
- const resize=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)};
+ const resize=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);drawFrame()};
  new ResizeObserver(resize).observe(host);resize();
  controls.addEventListener("change",drawFrame);
  renderer.domElement.addEventListener("pointerup",onBoardPointer);
  renderer.domElement.addEventListener("dblclick",e=>{e.preventDefault();controls.reset()});
  controls.update();drawFrame();
 }
-function clearGroup(group){while(group.children.length)group.remove(group.children[0]);}
+function clearGroup(group){while(group.children.length){const child=group.children[0];group.remove(child);child.geometry?.dispose();if(Array.isArray(child.material))child.material.forEach(m=>m.dispose());else child.material?.dispose()}}
 function renderPieces(){
  clearGroup(pieceGroup);pieceMeshes.clear();
  for(let rank=1;rank<=8;rank++)for(let file=0;file<8;file++){
