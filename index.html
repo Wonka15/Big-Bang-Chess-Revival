@@ -5,37 +5,40 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="theme-color" content="#171b2a">
-  <meta name="description" content="A retro Macintosh-inspired chess revival.">
-  <title>Big Bang Chess Revival</title>
+  <meta name="theme-color" content="#080b18">
+  <meta name="description" content="A cosmic 3D chess revival for browser and Mac.">
+  <title>Big Bang Chess — Sun vs Moon</title>
   <link rel="stylesheet" href="src/styles.css">
 </head>
 <body>
-  <main class="shell">
-    <header class="masthead">
-      <div class="brand-mark" aria-hidden="true">✦</div>
-      <div><p class="eyebrow">A CLASSIC-INSPIRED MAC CHESS PROJECT</p><h1>Big Bang <span>Chess</span></h1></div>
-      <div class="header-note">A new game<br>with a vintage soul.</div>
+  <main class="app-shell">
+    <header class="topbar">
+      <a class="wordmark" href="./" aria-label="Big Bang Chess home"><span class="brand-star">✦</span><span>BIG BANG <b>CHESS</b></span></a>
+      <div class="top-actions"><span class="edition">COSMIC EDITION</span><button id="reset-game" class="quiet-button">New game</button></div>
     </header>
-    <section class="intro">
-      <div><p class="eyebrow">THE COSMIC MATCH</p><h2>Sun <span class="sun-dot">●</span> vs. Moon <span class="moon-dot">●</span></h2><p class="intro-copy">Two sides of the same universe. Take your time, plan your moves, and let the game begin.</p></div>
-      <div class="turn-card" aria-live="polite"><span class="turn-label">NOW PLAYING</span><strong id="turn-name">Sun side</strong><span id="game-status">White to move</span></div>
+    <section class="hero">
+      <div><p class="eyebrow">THE COSMIC MATCH</p><h1>Two worlds.<br><em>One board.</em></h1><p class="subhead">A living chess set suspended between the Sun and the Moon.</p></div>
+      <div class="turn-indicator"><span class="pulse"></span><div><small>NOW PLAYING</small><strong id="turn-name">SUN SIDE</strong><span id="game-status">White to move</span></div></div>
     </section>
-    <section class="game-layout" aria-label="Chess game">
-      <div class="board-wrap">
-        <div class="board-heading"><span>THE BOARD</span><span id="move-count">MOVE 0</span></div>
-        <div id="chessboard" class="chessboard" role="group" aria-label="Chess board"></div>
-        <div class="board-footer"><span>♔ SUN</span><span>MOON ♚</span></div>
+    <section class="play-area">
+      <div class="scene-frame">
+        <div class="scene-topline"><span>✧ THE CELESTIAL BOARD</span><span id="move-count">MOVE 00</span></div>
+        <div id="scene" class="scene" aria-label="Interactive three-dimensional chessboard">
+          <div class="loading"><span>✦</span><b>Preparing the cosmos…</b></div>
+        </div>
+        <div class="scene-bottomline"><span><i class="sun-key"></i> SUN · WHITE</span><span>DRAG TO ORBIT · PINCH TO ZOOM</span><span><i class="moon-key"></i> MOON · BLACK</span></div>
+        <div class="mobile-controls"><button id="camera-home" class="quiet-button">Reset view</button><button id="flip-view" class="quiet-button">Change side</button></div>
       </div>
-      <aside class="side-panel">
-        <div class="character-card sun-card"><div class="orb sun-orb" aria-hidden="true">☼</div><div><p class="eyebrow">THE LIGHT</p><h3>Sun</h3><p>White pieces</p></div></div>
-        <div class="character-card moon-card"><div class="orb moon-orb" aria-hidden="true">☾</div><div><p class="eyebrow">THE NIGHT</p><h3>Moon</h3><p>Black pieces</p></div></div>
-        <div class="moves-card"><div class="panel-heading"><h3>Move journal</h3><span>♟</span></div><ol id="move-list" class="move-list"><li class="empty-moves">Your story starts here.</li></ol></div>
-        <div class="controls"><button id="new-game" class="primary-button" type="button">New game</button><button id="flip-board" class="secondary-button" type="button">Flip board</button></div>
-        <p class="hint" id="hint">Select one of your pieces to see its legal moves.</p>
+      <aside class="game-panel">
+        <div class="faction sun-faction"><div class="faction-icon">☼</div><div><small>THE LIGHT</small><strong>Sun</strong><span>White pieces</span></div><b class="faction-state" id="sun-state">READY</b></div>
+        <div class="faction moon-faction"><div class="faction-icon">☾</div><div><small>THE NIGHT</small><strong>Moon</strong><span>Black pieces</span><b class="faction-state" id="moon-state">WAITING</b></div></div>
+        <div class="journal"><div class="journal-head"><strong>Move journal</strong><span>✧</span></div><ol id="move-list"><li class="empty">The first move is yours.</li></ol></div>
+        <div class="panel-actions"><button id="undo-move" class="quiet-button" disabled>Undo</button><button id="flip-board" class="quiet-button">Flip board</button></div>
+        <p id="hint" class="hint">Tap a piece, then tap a glowing destination. Drag the board to explore the scene.</p>
+        <p class="engine-note"><span></span> RUST CHESS ENGINE · LEGAL MOVES</p>
       </aside>
     </section>
-    <footer><span>BIG BANG CHESS REVIVAL</span><span>Built with curiosity, care, and a little stardust.</span></footer>
+    <footer><span>BIG BANG CHESS REVIVAL</span><span>Made of stardust, geometry & strategy.</span></footer>
   </main>
   <script type="module" src="src/app.js"></script>
 </body>
