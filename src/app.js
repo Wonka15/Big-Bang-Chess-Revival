@@ -17,6 +17,8 @@ let boardGroup,pieceGroup,markerGroup,starfield,resizeScene;
 let sunTurnLight,moonTurnLight,sunBackdropGlow,moonBackdropGlow;
 let lightingFrame=null,lastLightingSide=null;
 let selected=null,targets=[],flipped=false;
+// 🟩 TURN ANIMATION: pause input while the camera gives Moon its own turn.
+let turnTransition=false,whiteCameraPosition=null,turnSequence=0;
 // 🟪 TIP: startupStage helps us show the actual step that failed on a phone.
 let startupStage="Loading the game";
 
@@ -39,10 +41,30 @@ function rook(m){const g=new THREE.Group();g.add(lathe([[0,.02],[.29,.02],[.34,.
 function bishop(m,a){const g=new THREE.Group();g.add(lathe([[0,.02],[.29,.02],[.33,.1],[.23,.2],[.15,.32],[.13,.58],[.19,.7],[.1,.8],[0,.82]],m));const hat=new THREE.Mesh(new THREE.ConeGeometry(.16,.27,8),m);hat.position.y=.92;g.add(hat);const slash=new THREE.Mesh(new THREE.TorusGeometry(.105,.023,5,12),a);slash.position.y=.91;slash.rotation.x=Math.PI/2;slash.rotation.z=Math.PI/4;g.add(slash);return g}
 function queen(m,a){const g=lathe([[0,.02],[.31,.02],[.35,.1],[.24,.2],[.16,.32],[.14,.7],[.23,.8],[.22,.94],[0,1]],m);for(let i=0;i<5;i++){const t=new THREE.Mesh(new THREE.ConeGeometry(.065,.22,5),m),v=i*Math.PI*2/5;t.position.set(Math.cos(v)*.19,1.09,Math.sin(v)*.19);g.add(t)}const jewel=new THREE.Mesh(new THREE.IcosahedronGeometry(.06,0),a);jewel.position.y=1.08;g.add(jewel);return g}
 function king(m,a){const g=lathe([[0,.02],[.32,.02],[.36,.1],[.25,.2],[.16,.32],[.15,.74],[.24,.83],[.22,.96],[0,.99]],m);const collar=new THREE.Mesh(new THREE.TorusGeometry(.17,.025,5,12),a);collar.rotation.x=Math.PI/2;collar.position.y=.84;g.add(collar);const v=new THREE.Mesh(new THREE.BoxGeometry(.065,.3,.07),m);v.position.y=1.25;g.add(v);const h=new THREE.Mesh(new THREE.BoxGeometry(.26,.065,.07),m);h.position.y=1.3;g.add(h);return g}
-function knight(m,a){const g=new THREE.Group();g.add(lathe([[0,.02],[.3,.02],[.34,.1],[.24,.2],[.15,.3],[.14,.47],[.2,.55],[0,.58]],m));
-// 🟩 GREEN: This extruded horse profile replaces the old stack of boxes.
-const shape=new THREE.Shape();shape.moveTo(-.17,.48);shape.lineTo(-.16,.77);shape.lineTo(-.27,1.02);shape.lineTo(-.12,.96);shape.lineTo(-.03,1.16);shape.lineTo(.04,1.02);shape.lineTo(.19,.94);shape.lineTo(.28,.82);shape.lineTo(.17,.78);shape.lineTo(.12,.65);shape.lineTo(.09,.51);shape.closePath();
-const geo=new THREE.ExtrudeGeometry(shape,{depth:.22,bevelEnabled:true,bevelSegments:1,steps:1,bevelSize:.02,bevelThickness:.02});geo.translate(0,0,-.11);g.add(new THREE.Mesh(geo,m));const eye=new THREE.Mesh(new THREE.SphereGeometry(.025,6,5),a);eye.position.set(.13,.91,.12);g.add(eye);return g}
+function knight(m,a){
+ const g=new THREE.Group();
+ g.add(lathe([[0,.02],[.3,.02],[.34,.1],[.24,.2],[.15,.3],[.14,.47],[.2,.55],[0,.58]],m));
+ // 🟩 HORSE HEAD: a fuller 3D profile with a tapered muzzle, ears and flowing mane.
+ // 🟪 TIP: The extruded silhouette gives the knight a readable horse profile from either side.
+ const head=new THREE.Shape();
+ head.moveTo(-.19,.48);head.lineTo(-.22,.72);head.lineTo(-.29,.94);head.lineTo(-.19,1.04);
+ head.lineTo(-.12,.94);head.lineTo(-.04,1.13);head.lineTo(.035,1.04);
+ head.lineTo(.12,.98);head.lineTo(.2,.9);head.lineTo(.29,.79);
+ head.lineTo(.24,.72);head.lineTo(.15,.73);head.lineTo(.1,.61);head.lineTo(.08,.49);head.closePath();
+ const geo=new THREE.ExtrudeGeometry(head,{depth:.3,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.035,bevelThickness:.035});
+ geo.translate(0,0,-.15);g.add(new THREE.Mesh(geo,m));
+ const muzzle=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),m);muzzle.scale.set(.14,.085,.19);muzzle.position.set(.245,.765,0);g.add(muzzle);
+ const dark=makeMaterial(0x302a31,.15,.72),mane=makeMaterial(0x252b3d,.25,.58);
+ for(const side of [-1,1]){
+  const eye=new THREE.Mesh(new THREE.SphereGeometry(.027,8,6),dark);eye.position.set(.105,.91,side*.158);g.add(eye);
+  const nostril=new THREE.Mesh(new THREE.SphereGeometry(.018,6,5),dark);nostril.position.set(.315,.78,side*.105);g.add(nostril);
+  const ear=new THREE.Mesh(new THREE.ConeGeometry(.055,.22,6),m);ear.position.set(-.17,1.105,side*.09);ear.rotation.z=-.18;g.add(ear);
+ }
+ // Short mane ridge follows the back of the neck instead of a flat cut-out edge.
+ for(let i=0;i<4;i++){const tuft=new THREE.Mesh(new THREE.ConeGeometry(.065,.18,6),mane);tuft.position.set(-.19+i*.045,.91-i*.095,0);tuft.rotation.z=-.55;g.add(tuft)}
+ const forelock=new THREE.Mesh(new THREE.ConeGeometry(.075,.2,6),mane);forelock.position.set(-.055,1.075,0);forelock.rotation.z=.55;g.add(forelock);
+ return g;
+}
 function buildPiece(type,color){
  const cacheKey=type+":"+color;
  if(piecePrototypeCache.has(cacheKey))return piecePrototypeCache.get(cacheKey).clone(true);
@@ -248,9 +270,64 @@ function renderUI(){
  if(status!=="ongoing")ui.hint.textContent=status==="checkmate"?"Checkmate. The "+(white?"Moon":"Sun")+" wins. Start a new game to play again.":"Stalemate. The game is a draw.";
 }
 function render(){renderPieces();renderMarkers();renderUI();drawFrame()}
+// 🟩 CAMERA TRANSITION: smoothly orbit to the other player's side.
+// 🟪 TIP: Smoothstep easing avoids a sudden camera snap on phones and desktops.
+function animateCameraTo(destination,duration=1050){
+ return new Promise(resolve=>{
+  const start=camera.position.clone(),end=destination.clone(),began=performance.now();
+  const tick=now=>{
+   const raw=Math.min(1,(now-began)/duration),t=raw*raw*(3-2*raw);
+   camera.position.lerpVectors(start,end,t);camera.lookAt(controls.target);controls.update();drawFrame();
+   if(raw<1)requestAnimationFrame(tick);else resolve();
+  };
+  requestAnimationFrame(tick);
+ });
+}
+function animatePieceFrom(from,to,duration=680){
+ const model=pieceGroup.children.find(item=>item.userData.square===to);
+ if(!model)return Promise.resolve();
+ const start=coord(from),end=coord(to),baseY=boardY+.015;
+ model.position.set(start.x,baseY,start.z);
+ return new Promise(resolve=>{
+  const began=performance.now();
+  const tick=now=>{
+   const raw=Math.min(1,(now-began)/duration),t=raw*raw*(3-2*raw);
+   model.position.x=THREE.MathUtils.lerp(start.x,end.x,t);
+   model.position.z=THREE.MathUtils.lerp(start.z,end.z,t);
+   model.position.y=baseY+Math.sin(t*Math.PI)*.28;
+   drawFrame();
+   if(raw<1)requestAnimationFrame(tick);else{model.position.set(end.x,baseY,end.z);drawFrame();resolve()}
+  };
+  requestAnimationFrame(tick);
+ });
+}
+async function playMoonTurn(){
+ const sequence=++turnSequence;turnTransition=true;selected=null;targets=[];
+ controls.enabled=false;
+ whiteCameraPosition=camera.position.clone();
+ ui.turn.textContent="MOON AWAKENS";ui.status.textContent="The board turns toward the Moon…";
+ ui.hint.textContent="The cosmos turns. Moon is preparing its move…";
+ await animateCameraTo(new THREE.Vector3(-whiteCameraPosition.x,whiteCameraPosition.y,-whiteCameraPosition.z));
+ if(sequence!==turnSequence)return;
+ ui.turn.textContent="MOON THINKING";ui.status.textContent="Moon is considering its move…";
+ ui.hint.textContent="Moon is studying the position…";
+ await new Promise(resolve=>setTimeout(resolve,1150));
+ if(sequence!==turnSequence)return;
+ const before=game.moveHistory(),moved=game.computerMove();
+ if(moved){
+  const after=game.moveHistory(),last=after[after.length-1];
+  renderPieces();renderMarkers();renderUI();
+  await animatePieceFrom(last.slice(0,2),last.slice(2,4));
+ }else render();
+ if(sequence!==turnSequence)return;
+ await new Promise(resolve=>setTimeout(resolve,300));
+ if(whiteCameraPosition)await animateCameraTo(whiteCameraPosition,950);
+ if(sequence!==turnSequence)return;
+ whiteCameraPosition=null;turnTransition=false;controls.enabled=true;render();
+}
 // 🟩 INPUT: Rust supplies legal destinations; this function handles selection.
 function onBoardPointer(event){
- if(event.button!==undefined&&event.button!==0)return;
+ if(turnTransition||event.button!==undefined&&event.button!==0)return;
  const rect=renderer.domElement.getBoundingClientRect();
  if(!rect.width||!rect.height)return;
  pointer.x=((event.clientX-rect.left)/rect.width)*2-1;
@@ -268,7 +345,7 @@ function onBoardPointer(event){
  if(selected&&targets.includes(square)){
   const moving=game.piece_at(selected);
   const promotion=moving==="wp"&&square[1]==="8"||moving==="bp"&&square[1]==="1"?"q":"";
-  if(game.makeMove(selected,square,promotion)){selected=null;targets=[];render();if(game.status()==="ongoing"&&game.turn()==="b"){ui.hint.textContent="Moon is considering its move…";game.computerMove();selected=null;targets=[];render()}return}
+  if(game.makeMove(selected,square,promotion)){selected=null;targets=[];render();if(game.status()==="ongoing"&&game.turn()==="b"){void playMoonTurn()}return}
  }
  if(piece&&piece[0]===side){selected=square;targets=Array.from(game.legalMovesFrom(square));ui.hint.textContent="Selected "+square.toUpperCase()+". Tap a highlighted square to move."}
  else{selected=null;targets=[];ui.hint.textContent="No friendly piece on "+square.toUpperCase()+". Tap one of your pieces."}
