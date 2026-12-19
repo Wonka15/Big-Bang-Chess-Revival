@@ -2,6 +2,8 @@ import init, { ChessEngine } from "../pkg/big_bang_chess_engine.js";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
+// 🟩 BEGINNER MAP: scene is the 3D world; game is the Rust chess-rules engine.
+// 🟪 TIP: Start with renderUI() for the sidebar and renderPieces() for 3D models.
 const host=document.querySelector("#scene");
 const ui={
  turn:document.querySelector("#turn-name"),status:document.querySelector("#game-status"),
@@ -10,16 +12,14 @@ const ui={
  moon:document.querySelector("#moon-state")
 };
 let game,scene,camera,renderer,controls,raycaster,pointer;
-let boardGroup,pieceGroup,markerGroup,stars;
-let selected=null,targets=[],flipped=false,lastTap=0;
+let boardGroup,pieceGroup,markerGroup;
+let selected=null,targets=[],flipped=false;
 
 const squareSize=1,boardY=.18;
-const pieceMeshes=new Map();
 const piecePrototypeCache=new Map();
 function drawFrame(){if(renderer&&scene&&camera)renderer.render(scene,camera)}
-const colors={sun:0xf4c56f,moon:0x9da9e9};
-const pieceNames={k:"King",q:"Queen",r:"Rook",b:"Bishop",n:"Knight",p:"Pawn"};
 
+// 🟦 MATERIALS & PIECES: reusable low-poly shapes keep the scene lightweight.
 function makeMaterial(color,metalness=.35,roughness=.3,emissive=0x000000){
  return new THREE.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity:.12});
 }
@@ -77,7 +77,6 @@ function buildPiece(type,color){
  return g.clone(true);
 }
 function coord(square){const file=square.charCodeAt(0)-97,rank=Number(square[1])-1;return {x:(file-3.5)*squareSize,z:(3.5-rank)*squareSize};}
-function squareAt(x,z){const file=Math.round(x/squareSize+3.5),rank=Math.round(3.5-z/squareSize);if(file<0||file>7||rank<0||rank>7)return null;return String.fromCharCode(97+file)+rank;}
 function makeBoard(){
  boardGroup=new THREE.Group();scene.add(boardGroup);
  const base=new THREE.Mesh(new THREE.BoxGeometry(8.45,.32,8.45),makeMaterial(0x151b2b,.65,.32));base.position.y=0;boardGroup.add(base);
@@ -103,6 +102,7 @@ function makeBackdrop(){
  const moon=new THREE.Mesh(new THREE.SphereGeometry(.52,32,24),new THREE.MeshStandardMaterial({color:0xc1c8ed,emissive:0x454c8d,emissiveIntensity:.8,roughness:.7}));moon.position.set(6,3,-4);scene.add(moon);
  const moonLight=new THREE.PointLight(0x8797ef,24,18);moonLight.position.copy(moon.position);scene.add(moonLight);
 }
+// 🟦 SCENE SETUP: camera, lights, board, and touch-friendly controls.
 function initScene(){
  scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x0b1223,.018);
  camera=new THREE.PerspectiveCamera(38,1,.1,100);camera.position.set(8,10,11);
@@ -128,11 +128,11 @@ function initScene(){
 function clearGroup(group){while(group.children.length)group.remove(group.children[0]);}
 function clearMarkers(){while(markerGroup.children.length){const child=markerGroup.children[0];markerGroup.remove(child);child.geometry?.dispose();if(Array.isArray(child.material))child.material.forEach(m=>m.dispose());else child.material?.dispose()}}
 function renderPieces(){
- clearGroup(pieceGroup);pieceMeshes.clear();
+ clearGroup(pieceGroup);
  for(let rank=1;rank<=8;rank++)for(let file=0;file<8;file++){
   const square=String.fromCharCode(97+file)+rank,piece=game.piece_at(square);if(!piece)continue;
   const model=buildPiece(piece,piece[0]),pos=coord(square);model.position.set(pos.x,boardY+.015,pos.z);
-  model.userData={square,piece};pieceGroup.add(model);pieceMeshes.set(square,model);
+  model.userData={square,piece};pieceGroup.add(model);
  }
 }
 function renderMarkers(){
@@ -141,6 +141,7 @@ function renderMarkers(){
  if(selected)addRing(selected,0xffd36f,.43);
  for(const s of targets){const p=coord(s),piece=game.piece_at(s);if(piece){addRing(s,0xff9869,.42)}else{const dot=new THREE.Mesh(new THREE.CircleGeometry(.12,24),new THREE.MeshBasicMaterial({color:0x7de2c0,transparent:true,opacity:.85}));dot.rotation.x=-Math.PI/2;dot.position.set(p.x,boardY+.13,p.z);markerGroup.add(dot)}}
 }
+// 🟩 UI UPDATE: this connects chess state to readable text.
 function renderUI(){
  const white=game.turn()==="w",status=game.status(),count=game.moveCount();
  ui.turn.textContent=white?"SUN SIDE":"MOON SIDE";ui.turn.style.color=white?"#f4c56f":"#b6baf5";
@@ -155,6 +156,7 @@ function renderUI(){
  if(status!=="ongoing")ui.hint.textContent=status==="checkmate"?"Checkmate. The "+(white?"Moon":"Sun")+" wins. Start a new game to play again.":"Stalemate. The game is a draw.";
 }
 function render(){renderPieces();renderMarkers();renderUI();drawFrame()}
+// 🟩 INPUT: Rust supplies legal destinations; this function handles selection.
 function onBoardPointer(event){
  if(event.button!==undefined&&event.button!==0)return;
  const rect=renderer.domElement.getBoundingClientRect();pointer.x=((event.clientX-rect.left)/rect.width)*2-1;pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;
