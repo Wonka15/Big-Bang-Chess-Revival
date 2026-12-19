@@ -107,6 +107,10 @@ Until the original 1.x terms are verified:
 
 **Working conclusion:** Big Bang Chess had a genuine freeware release, but the right to redistribute that release has not been established. This project documents the distinction and aims to recreate the experience using independently written code and newly created assets.
 
+## Beginner-friendly code guide
+
+New developers can start with the [Beginner Developer Guide](docs/BEGINNER_GUIDE.md). Source comments use a simple color-marker convention: green for starting points, blue for reusable building blocks, and purple for beginner tips. Your editor still provides normal syntax highlighting.
+
 ## Project map
 - `index.html` — game interface
 - `src/styles.css` — visual design
