@@ -63,7 +63,7 @@ impl ChessEngine {
             _ => None,
         };
         let candidate = ChessMove::new(from, to, promoted_piece);
-        if !self.board.legal_moves().any(|legal| legal == candidate) {
+        if !MoveGen::new_legal(&self.board).any(|legal| legal == candidate) {
             return false;
         }
         self.board = self.board.make_move_new(candidate);
