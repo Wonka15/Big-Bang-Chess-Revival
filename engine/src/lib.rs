@@ -71,17 +71,21 @@ impl ChessEngine {
         true
     }
 
-    // 🟩 COMPUTER PLAYER: Moon chooses a legal move using a small material search.
+    // 🟩 COMPUTER PLAYER: Sun or Moon chooses a legal move using a small material search.
     // 🟪 TIP: It looks one reply ahead, keeping the opponent lightweight on phones.
     #[wasm_bindgen(js_name = computerMove)]
     pub fn computer_move(&mut self) -> bool {
-        if self.board.side_to_move() != Color::Black || self.board.status() != BoardStatus::Ongoing { return false; }
+        if self.board.status() != BoardStatus::Ongoing { return false; }
+        // 🟩 The computer can now play either color, so a human can choose Sun or Moon.
+        let maximizing = self.board.side_to_move() == Color::White;
         let mut chosen: Option<ChessMove> = None;
-        let mut best = i32::MAX;
+        let mut best = if maximizing { i32::MIN + 1 } else { i32::MAX };
         for candidate in MoveGen::new_legal(&self.board) {
             let next = self.board.make_move_new(candidate);
             let score = search_position(&next, 1, i32::MIN + 1, i32::MAX);
-            if score < best { best = score; chosen = Some(candidate); }
+            if (maximizing && score > best) || (!maximizing && score < best) {
+                best = score; chosen = Some(candidate);
+            }
         }
         if let Some(mv) = chosen {
             self.board = self.board.make_move_new(mv);
