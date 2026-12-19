@@ -1,4 +1,4 @@
-use chess::{Board, BoardStatus, ChessMove, Color, Piece, Square};
+use chess::{Board, BoardStatus, ChessMove, Color, MoveGen, Piece, Square};
 use js_sys::Array;
 use std::str::FromStr;
 use wasm_bindgen::prelude::*;
@@ -40,7 +40,7 @@ impl ChessEngine {
     pub fn legal_moves_from(&self, square_name: &str) -> Array {
         let result = Array::new();
         let Ok(square) = Square::from_str(square_name) else { return result; };
-        for chess_move in self.board.legal_moves() {
+        for chess_move in MoveGen::new_legal(&self.board) {
             if chess_move.get_source() == square {
                 result.push(&JsValue::from_str(&chess_move.get_dest().to_string()));
             }
@@ -102,7 +102,7 @@ mod tests {
 
     #[test]
     fn starting_position_has_twenty_legal_moves() {
-        assert_eq!(Board::default().legal_moves().count(), 20);
+        assert_eq!(MoveGen::new_legal(&Board::default()).count(), 20);
     }
 
     #[test]
