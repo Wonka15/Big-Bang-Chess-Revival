@@ -1,0 +1,82 @@
+name: Build macOS DMGs
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.label }} DMG
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Intel
+            runner: macos-15-intel
+            rust_target: x86_64-apple-darwin
+            artifact: Big-Bang-Chess-macOS-Intel
+          - label: Apple-Silicon
+            runner: macos-15
+            rust_target: aarch64-apple-darwin
+            artifact: Big-Bang-Chess-macOS-Apple-Silicon
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Rust targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown,${{ matrix.rust_target }}
+
+      - name: Install wasm-pack
+        run: cargo install wasm-pack --locked
+
+      - name: Build browser chess engine
+        run: |
+          cd engine
+          wasm-pack build --target web --out-dir ../pkg --release
+
+      - name: Assemble desktop frontend
+        run: |
+          mkdir -p app-dist
+          cp index.html app-dist/
+          cp -R src app-dist/src
+          cp -R pkg app-dist/pkg
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Build macOS DMG
+        run: cargo tauri build --manifest-path src-tauri/Cargo.toml --target ${{ matrix.rust_target }} --bundles dmg
+
+      - name: Upload DMG build
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: src-tauri/target/${{ matrix.rust_target }}/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+          retention-days: 14
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - name: Download both DMGs
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish installers
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-assets/*.dmg
