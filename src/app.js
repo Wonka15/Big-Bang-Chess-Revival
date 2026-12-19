@@ -187,7 +187,11 @@ function clearMarkers(){while(markerGroup.children.length){const child=markerGro
 // 🟩 PIECE GLOW: each chess kind gets its own color when selected.
 // 🟪 TIP: We clone selected materials so the glow never leaks onto other pieces.
 const pieceGlowColors={p:0xffd36f,r:0x55e6bd,n:0xb69cff,b:0x7dbbff,q:0xff83d0,k:0xfff0b0};
+// 🟩 SELECTED MATERIAL CLEANUP: only temporary glow copies are disposed.
+let selectedGlowMaterials=[];
 function renderPieces(){
+ selectedGlowMaterials.forEach(material=>material.dispose());
+ selectedGlowMaterials=[];
  clearGroup(pieceGroup);
  for(let rank=1;rank<=8;rank++)for(let file=0;file<8;file++){
   const square=String.fromCharCode(97+file)+rank,piece=game.piece_at(square);if(!piece)continue;
@@ -200,6 +204,7 @@ function renderPieces(){
     const glowing=materials.map(material=>{
      const copy=material.clone();
      if(copy.emissive){copy.emissive.setHex(glow);copy.emissiveIntensity=1.15}
+     selectedGlowMaterials.push(copy);
      return copy;
     });
     object.material=Array.isArray(object.material)?glowing:glowing[0];
@@ -267,7 +272,7 @@ function onBoardPointer(event){
  }
  if(piece&&piece[0]===side){selected=square;targets=Array.from(game.legalMovesFrom(square));ui.hint.textContent="Selected "+square.toUpperCase()+". Tap a highlighted square to move."}
  else{selected=null;targets=[];ui.hint.textContent="No friendly piece on "+square.toUpperCase()+". Tap one of your pieces."}
- renderMarkers();drawFrame();
+ renderPieces();renderMarkers();drawFrame();
 }
 
 function applyPerformanceMode(mode){
