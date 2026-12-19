@@ -75,6 +75,25 @@
     </section>
     <footer><span>BIG BANG CHESS REVIVAL</span><span>Made of stardust, geometry & strategy.</span></footer>
   </main>
+  <section id="side-picker" class="cosmic-overlay" role="dialog" aria-modal="true" aria-labelledby="side-picker-title">
+    <div class="cosmic-dialog">
+      <p class="eyebrow">CHOOSE YOUR DESTINY</p>
+      <h2 id="side-picker-title">Who will you play?</h2>
+      <p>Choose your side before the first move. The other celestial side will be controlled by the computer.</p>
+      <div class="side-choices">
+        <button class="side-choice sun-choice" data-player-side="w"><span>☼</span><strong>Play as Sun</strong><small>White pieces · You move first</small></button>
+        <button class="side-choice moon-choice" data-player-side="b"><span>☾</span><strong>Play as Moon</strong><small>Black pieces · Sun opens</small></button>
+      </div>
+    </div>
+  </section>
+  <section id="result-overlay" class="cosmic-overlay result-overlay" role="dialog" aria-modal="true" aria-labelledby="result-heading" hidden>
+    <div class="cosmic-dialog result-dialog">
+      <p class="eyebrow">THE COSMIC MATCH</p>
+      <h2 id="result-heading">CHECKMATE!</h2>
+      <p id="result-detail" aria-live="assertive">The match is over.</p>
+      <button id="result-new-game" class="result-button">Play another match</button>
+    </div>
+  </section>
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
   <script type="module" src="src/app.js"></script>
 </body>
