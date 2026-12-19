@@ -13,6 +13,9 @@ const ui={
 };
 let game,scene,camera,renderer,controls,raycaster,pointer;
 let boardGroup,pieceGroup,markerGroup;
+// 🟩 TURN LIGHTS: these lights follow the Sun side / Moon side turn.
+let sunTurnLight,moonTurnLight,sunBackdropGlow,moonBackdropGlow;
+let lightingFrame=null,lastLightingSide=null;
 let selected=null,targets=[],flipped=false,pointerStart=null;
 // 🟪 TIP: startupStage helps us show the actual step that failed on a phone.
 let startupStage="Loading the game";
@@ -98,11 +101,50 @@ function makeStars(){
  const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.BufferAttribute(positions,3));
  const starfield=new THREE.Points(geo,new THREE.PointsMaterial({color:0xc5d0ef,size:.035,transparent:true,opacity:.75}));scene.add(starfield);
 }
+
+// 🟩 TURN LIGHTING: fade between warm sunlight and cool moonlight.
+// This runs only when the player changes, so phones do not need a constant animation loop.
+function updateTurnLighting(whiteToMove){
+ const side=whiteToMove?"white":"black";
+ if(side===lastLightingSide)return;
+ lastLightingSide=side;
+ if(lightingFrame!==null)cancelAnimationFrame(lightingFrame);
+ const sunTarget=whiteToMove?5.2:0.35;
+ const moonTarget=whiteToMove?0.35:4.6;
+ const sunGlowTarget=whiteToMove?22:3;
+ const moonGlowTarget=whiteToMove?3:17;
+ const from={
+  sun:sunTurnLight.intensity,moon:moonTurnLight.intensity,
+  sunGlow:sunBackdropGlow.intensity,moonGlow:moonBackdropGlow.intensity
+ };
+ const started=performance.now(),duration=520;
+ function fade(now){
+  const progress=Math.min(1,(now-started)/duration);
+  const eased=progress*progress*(3-2*progress);
+  sunTurnLight.intensity=THREE.MathUtils.lerp(from.sun,sunTarget,eased);
+  moonTurnLight.intensity=THREE.MathUtils.lerp(from.moon,moonTarget,eased);
+  sunBackdropGlow.intensity=THREE.MathUtils.lerp(from.sunGlow,sunGlowTarget,eased);
+  moonBackdropGlow.intensity=THREE.MathUtils.lerp(from.moonGlow,moonGlowTarget,eased);
+  drawFrame();
+  if(progress<1)lightingFrame=requestAnimationFrame(fade);
+  else lightingFrame=null;
+ }
+ lightingFrame=requestAnimationFrame(fade);
+}
+
 function makeBackdrop(){
  const sun=new THREE.Mesh(new THREE.SphereGeometry(.62,32,24),new THREE.MeshBasicMaterial({color:0xffc66e}));sun.position.set(-6,4,-5);scene.add(sun);
- const glow=new THREE.PointLight(0xffbd69,38,24);glow.position.copy(sun.position);scene.add(glow);
+ sunBackdropGlow=new THREE.PointLight(0xffbd69,0,24);sunBackdropGlow.position.copy(sun.position);scene.add(sunBackdropGlow);
  const moon=new THREE.Mesh(new THREE.SphereGeometry(.52,32,24),new THREE.MeshStandardMaterial({color:0xc1c8ed,emissive:0x454c8d,emissiveIntensity:.8,roughness:.7}));moon.position.set(6,3,-4);scene.add(moon);
- const moonLight=new THREE.PointLight(0x8797ef,24,18);moonLight.position.copy(moon.position);scene.add(moonLight);
+ moonBackdropGlow=new THREE.PointLight(0x8797ef,0,18);moonBackdropGlow.position.copy(moon.position);scene.add(moonBackdropGlow);
+ // 🟩 GREEN: Each spotlight is aimed at its side of the board, not at the camera.
+ // 🟪 TIP: intensity 0 means the light starts off; updateTurnLighting() fades it in.
+ sunTurnLight=new THREE.SpotLight(0xffd18a,0,25,Math.PI/3,0.72,1.4);
+ sunTurnLight.position.set(-5,9,6);sunTurnLight.target.position.set(0,0.15,2.7);
+ scene.add(sunTurnLight,sunTurnLight.target);
+ moonTurnLight=new THREE.SpotLight(0xaabaff,0,25,Math.PI/3,0.72,1.4);
+ moonTurnLight.position.set(5,9,-6);moonTurnLight.target.position.set(0,0.15,-2.7);
+ scene.add(moonTurnLight,moonTurnLight.target);
 }
 // 🟦 SCENE SETUP: camera, lights, board, and touch-friendly controls.
 function initScene(){
@@ -159,6 +201,7 @@ function renderMarkers(){
 // 🟩 UI UPDATE: this connects chess state to readable text.
 function renderUI(){
  const white=game.turn()==="w",status=game.status(),count=game.moveCount();
+ updateTurnLighting(white);
  ui.turn.textContent=white?"SUN SIDE":"MOON SIDE";ui.turn.style.color=white?"#f4c56f":"#b6baf5";
  ui.status.textContent=status==="checkmate"?"Checkmate":status==="stalemate"?"Stalemate":game.isCheck()?"Check!":(white?"White":"Black")+" to move";
  ui.count.textContent="MOVE "+String(count).padStart(2,"0");
