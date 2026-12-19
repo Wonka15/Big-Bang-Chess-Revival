@@ -178,6 +178,15 @@ mod tests {
     }
 
     #[test]
+    fn computer_can_open_as_sun_when_human_chooses_moon() {
+        let mut game = ChessEngine::new();
+        assert_eq!(game.turn(), "w");
+        assert!(game.computer_move());
+        assert_eq!(game.turn(), "b");
+        assert_eq!(game.move_count(), 1);
+    }
+
+    #[test]
     fn detects_checkmate() {
         let mut game = ChessEngine::new();
         assert!(game.make_move("f2", "f3", ""));
