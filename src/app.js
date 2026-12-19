@@ -289,6 +289,32 @@ const characterVoices={
   ["MOON HAS A PLAN","Let's see how Sun likes this."],
   ["MOON IS PLEASED","Hehe… didn't see that coming, did you?"],
   ["MOON PLAYS IT COOL","Just a tiny move beneath the stars."]
+ ],
+ // 🟩 ENDGAME PERSONALITIES: the closer the match gets to its finale, the more intense the characters become.
+ sunEndgame:[
+  ["SUN IS BURNING BRIGHT","No more warm-ups. Let's make this move count! ☀️"],
+  ["SUN IS TURNING FIERY","I won't fade quietly into the night!"],
+  ["SUN IS GATHERING FIRE","Every last ray of light is going into this move!"],
+  ["SUN IS FIGHTING BACK","You may have the shadows, Moon, but I've still got a spark!"],
+  ["SUN IS INTENSE","The cosmos is watching. I cannot miss this chance."]
+ ],
+ sunDesperate:[
+  ["SUN IS RUNNING HOT","I'm not out yet. Not by a long shot!"],
+  ["SUN IS FIGHTING FOR LIGHT","One brilliant move can change everything!"],
+  ["SUN IS UNDER PRESSURE","Alright… deep breath. Find the way through."]
+ ],
+ moonWinning:[
+  ["MOON IS SMIRKING","Oh, Sun… this is getting rather interesting. 🌙"],
+  ["MOON IS FEELING SLY","I do love it when the stars fall into place."],
+  ["MOON HAS A SECRET","Would you like to see what happens next? Hehe."],
+  ["MOON IS TEASING","Careful, Sun. You're looking a little… overheated."],
+  ["MOON IS QUIETLY CONFIDENT","No need to hurry. The night is on my side."],
+  ["MOON IS PLAYING IT COOL","Oh, I'm not worried. Are you?"]
+ ],
+ moonClimax:[
+  ["MOON IS FOCUSED","The final pages of this little story are being written."],
+  ["MOON IS CALCULATING","No more drifting. Every square matters now."],
+  ["MOON IS WATCHFUL","One careless step could change the whole night."]
  ]
 };
 const lastVoiceIndex={sun:-1,moonWake:-1,moonPuzzled:-1,moonThinking:-1,moonReply:-1};
@@ -299,11 +325,40 @@ function saySomething(group){
  lastVoiceIndex[group]=index;
  return lines[index];
 }
+// 🟩 MATCH MOOD: count material on the board to detect a genuine endgame and who is ahead.
+ // 🟪 TIP: This is a lightweight material estimate, not a full chess-engine evaluation.
+function getMatchMood(){
+ const values={p:1,n:3,b:3,r:5,q:9};
+ const material={w:0,b:0},pieces={w:0,b:0};
+ for(let rank=1;rank<=8;rank++)for(let file=0;file<8;file++){
+  const square=String.fromCharCode(97+file)+rank,piece=game.piece_at(square);
+  if(!piece)continue;
+  const side=piece[0],kind=piece[1];
+  if(kind!=="k")pieces[side]++;
+  material[side]+=values[kind]||0;
+ }
+ const totalPieces=pieces.w+pieces.b;
+ const endgame=totalPieces<=10||game.moveCount()>=30;
+ const advantage=material.b-material.w;
+ return {endgame,advantage,totalPieces};
+}
+function characterMoodGroup(side,phase){
+ const mood=getMatchMood();
+ if(!mood.endgame)return side==="w"?"sun":phase;
+ if(side==="w"){
+  return mood.advantage<=-2?"sunDesperate":"sunEndgame";
+ }
+ if(mood.advantage>=2)return "moonWinning";
+ return "moonClimax";
+}
 let announcedCharacterTurn=null;
 function showCharacterLine(group){
  const [headline,line]=saySomething(group);
  ui.turn.textContent=headline;
  ui.hint.textContent=line;
+}
+function showTurnCharacterLine(side,phase){
+ showCharacterLine(characterMoodGroup(side,phase));
 }
  
 // 🟩 UI UPDATE: this connects chess state to readable text.
@@ -311,7 +366,7 @@ function renderUI(){
  const white=game.turn()==="w",status=game.status(),count=game.moveCount();
  updateTurnLighting(white);
  ui.turn.style.color=white?"#f4c56f":"#b6baf5";
- if(white&&announcedCharacterTurn!=="sun"){showCharacterLine("sun");announcedCharacterTurn="sun"}
+ if(white&&announcedCharacterTurn!=="sun"){showTurnCharacterLine("w","sun");announcedCharacterTurn="sun"}
  if(!white)announcedCharacterTurn="moon";
  ui.status.textContent=status==="checkmate"?"Checkmate":status==="stalemate"?"Stalemate":game.isCheck()?"Check!":(white?"White":"Black")+" to move";
  ui.count.textContent="MOVE "+String(count).padStart(2,"0");
@@ -399,18 +454,18 @@ async function playMoonTurn(){
  const sequence=++turnSequence;turnTransition=true;selected=null;targets=[];
  setCameraStyleControlsDisabled(true);controls.enabled=false;
  whiteCameraPosition=camera.position.clone();
- showCharacterLine("moonWake");ui.status.textContent="Moon's turn · Black to move";
+ showTurnCharacterLine("b","moonWake");ui.status.textContent="Moon's turn · Black to move";
  ui.moon.textContent="WAKING UP";announcedCharacterTurn="moon";
  await Promise.all([
   transitionCameraTo(cameraDestinationForTurn(whiteCameraPosition),1350),
   animateTurnLighting(true,1550)
  ]);
  if(sequence!==turnSequence)return;
- showCharacterLine("moonPuzzled");ui.status.textContent="Moon is studying Sun's move…";
+ showTurnCharacterLine("b","moonPuzzled");ui.status.textContent="Moon is studying Sun's move…";
  ui.moon.textContent="PUZZLED";
  await new Promise(resolve=>setTimeout(resolve,850));
  if(sequence!==turnSequence)return;
- showCharacterLine("moonThinking");ui.status.textContent="Moon is considering its move…";
+ showTurnCharacterLine("b","moonThinking");ui.status.textContent="Moon is considering its move…";
  ui.moon.textContent="THINKING";
  await new Promise(resolve=>setTimeout(resolve,1250));
  if(sequence!==turnSequence)return;
@@ -418,7 +473,7 @@ async function playMoonTurn(){
  if(moved){
   const after=game.moveHistory(),last=after[after.length-1];
   renderPieces();renderMarkers();
-  const [replyTitle,replyLine]=saySomething("moonReply");
+  const [replyTitle,replyLine]=saySomething(characterMoodGroup("b","moonReply"));
   ui.turn.textContent=replyTitle;ui.hint.textContent=replyLine+" ("+last.slice(0,2).toUpperCase()+" → "+last.slice(2,4).toUpperCase()+")";
   await animatePieceFrom(last.slice(0,2),last.slice(2,4));
  }else render();
