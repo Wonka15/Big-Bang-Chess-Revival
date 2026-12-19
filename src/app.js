@@ -99,6 +99,75 @@ function makeBoard(){
 // 🟩 DISTANT STARFIELD: each tiny star has its own phase and gentle twinkle speed.
 // 🟪 TIP: The shader animates 850 points together in one draw call to keep it light on phones.
 let starMaterial=null,starAnimationFrame=0,starClockStart=0;
+// 🟩 ENDGAME SKY: rain falls around Moon while Sun's little orbiting fireballs shed sparks.
+let endgameSkyGroup=null,endgameSkyFrame=0,endgameSkyActive=false,endgameSkyStart=0;
+let moonRainGeometry=null,sunBurstGeometry=null,moonRainPositions=null,sunBurstPositions=null;
+const sunOrbitBalls=[];
+function makeEndgameSky(){
+ endgameSkyGroup=new THREE.Group();scene.add(endgameSkyGroup);
+ // Moon rain: fine blue-white streaks falling in a curtain around her side of the sky.
+ const rainCount=150;moonRainPositions=new Float32Array(rainCount*6);
+ for(let i=0;i<rainCount;i++){
+  const x=THREE.MathUtils.randFloat(1.4,4.4),z=THREE.MathUtils.randFloat(0.2,5.2),y=THREE.MathUtils.randFloat(4.2,10.5);
+  const k=i*6;moonRainPositions[k]=x;moonRainPositions[k+1]=y;moonRainPositions[k+2]=z;
+  moonRainPositions[k+3]=x-.055;moonRainPositions[k+4]=y-.32;moonRainPositions[k+5]=z;
+ }
+ moonRainGeometry=new THREE.BufferGeometry();moonRainGeometry.setAttribute("position",new THREE.BufferAttribute(moonRainPositions,3));
+ const rain=new THREE.LineSegments(moonRainGeometry,new THREE.LineBasicMaterial({color:0xa9c8ff,transparent:true,opacity:.62}));
+ endgameSkyGroup.add(rain);
+ // Sun's orbit balls: tiny glowing spheres travel around the Sun and release outward sparks.
+ const sunCenter=new THREE.Vector3(-2.7,7.5,-2.6);
+ for(let i=0;i<5;i++){
+  const ball=new THREE.Mesh(new THREE.SphereGeometry(.105,10,8),new THREE.MeshBasicMaterial({color:i%2?0xffd078:0xff8b36}));
+  ball.userData={phase:i*Math.PI*2/5,radius:.95+i*.075};endgameSkyGroup.add(ball);sunOrbitBalls.push(ball);
+ }
+ const sparkCount=115;sunBurstPositions=new Float32Array(sparkCount*3);
+ for(let i=0;i<sparkCount;i++){
+  const a=Math.random()*Math.PI*2,elevation=THREE.MathUtils.randFloat(-.8,.8),radius=THREE.MathUtils.randFloat(.35,1.5);
+  const k=i*3;sunBurstPositions[k]=sunCenter.x+Math.cos(a)*radius;
+  sunBurstPositions[k+1]=sunCenter.y+Math.sin(elevation)*radius;
+  sunBurstPositions[k+2]=sunCenter.z+Math.sin(a)*radius;
+ }
+ sunBurstGeometry=new THREE.BufferGeometry();sunBurstGeometry.setAttribute("position",new THREE.BufferAttribute(sunBurstPositions,3));
+ endgameSkyGroup.add(new THREE.Points(sunBurstGeometry,new THREE.PointsMaterial({color:0xffad48,size:.075,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false})));
+ endgameSkyGroup.visible=false;
+}
+function animateEndgameSky(now){
+ if(!endgameSkyActive||!renderer)return;
+ if(!endgameSkyStart)endgameSkyStart=now;
+ const t=(now-endgameSkyStart)*.001;
+ // Orbiting fireballs gently circle Sun; a pulsing radius makes them feel alive.
+ for(const ball of sunOrbitBalls){
+  const a=t*.72+ball.userData.phase,r=ball.userData.radius+Math.sin(t*2+ball.userData.phase)*.07;
+  ball.position.set(-2.7+Math.cos(a)*r,7.5+Math.sin(a*1.3)*.42,-2.6+Math.sin(a)*r);
+ }
+ // Recycle rain streaks at the top so the shower never stops.
+ for(let i=0;i<moonRainPositions.length;i+=6){
+  moonRainPositions[i+1]-=.075;moonRainPositions[i+4]-=.075;
+  if(moonRainPositions[i+1]<3.6){
+   const x=THREE.MathUtils.randFloat(1.4,4.4),z=THREE.MathUtils.randFloat(.2,5.2),y=THREE.MathUtils.randFloat(8.2,11);
+   moonRainPositions[i]=x;moonRainPositions[i+1]=y;moonRainPositions[i+2]=z;
+   moonRainPositions[i+3]=x-.055;moonRainPositions[i+4]=y-.32;moonRainPositions[i+5]=z;
+  }
+ }
+ moonRainGeometry.attributes.position.needsUpdate=true;
+ // Sparks expand from the Sun's orbit, then loop back for another soft burst.
+ for(let i=0;i<sunBurstPositions.length;i+=3){
+  const k=i/3,a=k*2.39996+t*.13,cycle=((k*.618+t*.42)%1),r=.25+cycle*1.05;
+  sunBurstPositions[i]=-2.7+Math.cos(a)*r;
+  sunBurstPositions[i+1]=7.5+Math.sin(a*1.7)*r*.72;
+  sunBurstPositions[i+2]=-2.6+Math.sin(a)*r;
+ }
+ sunBurstGeometry.attributes.position.needsUpdate=true;
+ drawFrame();endgameSkyFrame=requestAnimationFrame(animateEndgameSky);
+}
+function setEndgameSkyActive(active){
+ if(!endgameSkyGroup)return;
+ if(endgameSkyActive===active)return;
+ endgameSkyActive=active;endgameSkyGroup.visible=active;
+ if(active){endgameSkyStart=0;endgameSkyFrame=requestAnimationFrame(animateEndgameSky)}
+ else{if(endgameSkyFrame)cancelAnimationFrame(endgameSkyFrame);endgameSkyFrame=0;drawFrame()}
+}
 function makeStars(){
  const count=850,positions=new Float32Array(count*3),phases=new Float32Array(count),strengths=new Float32Array(count);
  for(let i=0;i<count;i++){
@@ -155,6 +224,7 @@ function makeBackdrop(){
  sunBackdropGlow=new THREE.PointLight(0xffa52f,16,24);sunBackdropGlow.position.copy(sun.position);scene.add(sunBackdropGlow);
  const moon=new THREE.Mesh(new THREE.SphereGeometry(.52,32,24),new THREE.MeshStandardMaterial({color:0xc1c8ed,emissive:0x454c8d,emissiveIntensity:.8,roughness:.7}));moon.position.set(2.7,7.5,2.6);scene.add(moon);
  moonBackdropGlow=new THREE.PointLight(0x8797ef,14,18);moonBackdropGlow.position.copy(moon.position);scene.add(moonBackdropGlow);
+ makeEndgameSky();
  // 🟩 GREEN: Sun hangs above White's half; Moon hangs above Black's half.
  // 🟪 TIP: Their warm and cool spotlights point down at their own ranks.
  sunTurnLight=new THREE.SpotLight(0xffad42,3.1,25,Math.PI/3,0.72,1.4);
@@ -339,6 +409,7 @@ function getMatchMood(){
  }
  const totalPieces=pieces.w+pieces.b;
  const endgame=totalPieces<=10||game.moveCount()>=30;
+ setEndgameSkyActive(endgame);
  const advantage=material.b-material.w;
  return {endgame,advantage,totalPieces};
 }
