@@ -339,7 +339,7 @@ function animatePieceFrom(from,to,duration=680){
 }
 async function playMoonTurn(){
  const sequence=++turnSequence;turnTransition=true;selected=null;targets=[];
- controls.enabled=false;
+ setCameraStyleControlsDisabled(true);controls.enabled=false;
  whiteCameraPosition=camera.position.clone();
  ui.turn.textContent="MOON WAKING UP";ui.status.textContent="The Moon stirs in its sleep…";
  ui.moon.textContent="WAKING UP";ui.hint.textContent="A little cosmic stretch… the Moon is waking from hibernation.";
@@ -367,7 +367,7 @@ async function playMoonTurn(){
  await new Promise(resolve=>setTimeout(resolve,300));
  if(whiteCameraPosition)await Promise.all([transitionCameraTo(whiteCameraPosition,1350),animateTurnLighting(false,1550)]);
  if(sequence!==turnSequence)return;
- whiteCameraPosition=null;turnTransition=false;controls.enabled=true;render();
+ whiteCameraPosition=null;turnTransition=false;setCameraStyleControlsDisabled(false);controls.enabled=true;render();
 }
 // 🟩 INPUT: Rust supplies legal destinations; this function handles selection.
 function onBoardPointer(event){
@@ -432,6 +432,9 @@ function applyCameraStyle(style){
   button.classList.toggle('selected',active);button.setAttribute('aria-pressed',String(active));
  });
 }
+function setCameraStyleControlsDisabled(disabled){
+ document.querySelectorAll('[data-camera-style]').forEach(button=>{button.disabled=disabled});
+}
 function wireExperienceControls(){
  document.querySelectorAll('[data-camera-style]').forEach(button=>button.addEventListener('click',()=>applyCameraStyle(button.dataset.cameraStyle)));
  applyCameraStyle(cameraStyle);
@@ -452,7 +455,7 @@ function wireExperienceControls(){
 
 function reset(){
  turnSequence++;turnTransition=false;whiteCameraPosition=null;
- if(controls)controls.enabled=true;
+ setCameraStyleControlsDisabled(false);if(controls)controls.enabled=true;
  game.reset();selected=null;targets=[];ui.hint.textContent="A new cosmic match. You are Sun; Moon replies automatically.";render()
 }
 document.querySelector("#reset-game").addEventListener("click",reset);
