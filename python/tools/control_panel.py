@@ -176,7 +176,7 @@ class ChessControlPanel:
             fools_mate.push_san(san)
         checks.append(("Fool's Mate is detected as checkmate", fools_mate.is_checkmate()))
 
-        kings_only = chess.Board("8/8/8/8/8/8/4k3/4K3 w - - 0 1")
+        kings_only = chess.Board("4k3/8/8/8/8/8/8/4K3 w - - 0 1")
         checks.append(("Kings-only position is recognized as insufficient material",
                        kings_only.is_insufficient_material()))
 
