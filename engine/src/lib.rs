@@ -1,0 +1,96 @@
+use chess::{Board, BoardStatus, ChessMove, Color, Piece, Square};
+use js_sys::Array;
+use std::str::FromStr;
+use wasm_bindgen::prelude::*;
+
+#[wasm_bindgen]
+pub struct ChessEngine {
+    board: Board,
+    history: Vec<String>,
+}
+
+#[wasm_bindgen]
+impl ChessEngine {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> ChessEngine {
+        ChessEngine { board: Board::default(), history: Vec::new() }
+    }
+
+    pub fn reset(&mut self) {
+        self.board = Board::default();
+        self.history.clear();
+    }
+
+    pub fn turn(&self) -> String {
+        if self.board.side_to_move() == Color::White { "w" } else { "b" }.to_string()
+    }
+
+    pub fn piece_at(&self, square_name: &str) -> String {
+        let Ok(square) = Square::from_str(square_name) else { return String::new(); };
+        let Some(piece) = self.board.piece_on(square) else { return String::new(); };
+        let color = self.board.color_on(square).unwrap_or(Color::White);
+        let letter = match piece {
+            Piece::Pawn => "p", Piece::Knight => "n", Piece::Bishop => "b",
+            Piece::Rook => "r", Piece::Queen => "q", Piece::King => "k",
+        };
+        format!("{}{}", if color == Color::White { "w" } else { "b" }, letter)
+    }
+
+    #[wasm_bindgen(js_name = legalMovesFrom)]
+    pub fn legal_moves_from(&self, square_name: &str) -> Array {
+        let result = Array::new();
+        let Ok(square) = Square::from_str(square_name) else { return result; };
+        for chess_move in self.board.legal_moves() {
+            if chess_move.get_source() == square {
+                result.push(&JsValue::from_str(&chess_move.get_dest().to_string()));
+            }
+        }
+        result
+    }
+
+    #[wasm_bindgen(js_name = makeMove)]
+    pub fn make_move(&mut self, from_name: &str, to_name: &str, promotion: &str) -> bool {
+        let (Ok(from), Ok(to)) = (Square::from_str(from_name), Square::from_str(to_name)) else {
+            return false;
+        };
+        let promoted_piece = match promotion {
+            "q" => Some(Piece::Queen), "r" => Some(Piece::Rook),
+            "b" => Some(Piece::Bishop), "n" => Some(Piece::Knight),
+            _ => None,
+        };
+        let candidate = ChessMove::new(from, to, promoted_piece);
+        if !self.board.legal_moves().any(|legal| legal == candidate) {
+            return false;
+        }
+        self.board = self.board.make_move_new(candidate);
+        self.history.push(format!("{}{}", from, to));
+        true
+    }
+
+    pub fn status(&self) -> String {
+        match self.board.status() {
+            BoardStatus::Ongoing => "ongoing",
+            BoardStatus::Checkmate => "checkmate",
+            BoardStatus::Stalemate => "stalemate",
+        }.to_string()
+    }
+
+    #[wasm_bindgen(js_name = isCheck)]
+    pub fn is_check(&self) -> bool {
+        self.board.checkers().popcnt() > 0
+    }
+
+    #[wasm_bindgen(js_name = moveHistory)]
+    pub fn move_history(&self) -> Array {
+        let result = Array::new();
+        for item in &self.history {
+            result.push(&JsValue::from_str(item));
+        }
+        result
+    }
+
+    #[wasm_bindgen(js_name = moveCount)]
+    pub fn move_count(&self) -> usize {
+        self.history.len()
+    }
+}
