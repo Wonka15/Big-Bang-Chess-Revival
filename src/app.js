@@ -7,7 +7,7 @@ const ui={
  turn:document.querySelector("#turn-name"),status:document.querySelector("#game-status"),
  count:document.querySelector("#move-count"),moves:document.querySelector("#move-list"),
  hint:document.querySelector("#hint"),sun:document.querySelector("#sun-state"),
- moon:document.querySelector("#moon-state"),undo:document.querySelector("#undo-move")
+ moon:document.querySelector("#moon-state")
 };
 let game,scene,camera,renderer,controls,raycaster,pointer;
 let boardGroup,pieceGroup,markerGroup,stars;
@@ -140,7 +140,7 @@ function renderUI(){
  const history=game.moveHistory();ui.moves.innerHTML="";
  if(!history.length){const li=document.createElement("li");li.className="empty";li.textContent="The first move is yours.";ui.moves.append(li)}
  for(let i=0;i<history.length;i+=2){const li=document.createElement("li");li.textContent=(i/2+1)+". "+history[i].slice(0,2)+" → "+history[i].slice(2,4)+(history[i+1]?"     "+history[i+1].slice(0,2)+" → "+history[i+1].slice(2,4):"");ui.moves.append(li)}
- ui.moves.scrollTop=ui.moves.scrollHeight;ui.undo.disabled=count===0;
+ ui.moves.scrollTop=ui.moves.scrollHeight;
  if(status!=="ongoing")ui.hint.textContent=status==="checkmate"?"Checkmate. The "+(white?"Moon":"Sun")+" wins. Start a new game to play again.":"Stalemate. The game is a draw.";
 }
 function render(){renderPieces();renderMarkers();renderUI()}
