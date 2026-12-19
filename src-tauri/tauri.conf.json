@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Big Bang Chess",
+  "productName": "Big Bang Chess Revival",
   "version": "0.1.0",
   "identifier": "com.wonka15.bigbangchess",
   "build": {
@@ -9,7 +9,7 @@
   "app": {
     "windows": [
       {
-        "title": "Big Bang Chess",
+        "title": "Big Bang Chess Revival",
         "width": 1120,
         "height": 820,
         "minWidth": 720,
@@ -23,9 +23,11 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["dmg"],
+    "targets": [
+      "dmg"
+    ],
     "category": "Game",
-    "shortDescription": "A retro-inspired chess game",
-    "longDescription": "A cosmic, Macintosh-inspired chess game powered by a Rust chess engine."
+    "shortDescription": "A cosmic Sun-versus-Moon chess game",
+    "longDescription": "A retro Macintosh-inspired 3D chess game with a Rust-powered rules engine, celestial Sun and Moon personalities, and a responsive browser experience."
   }
-}
+}\n
