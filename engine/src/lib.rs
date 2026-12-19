@@ -164,6 +164,16 @@ mod tests {
     }
 
     #[test]
+    fn computer_moves_for_black_after_suns_move() {
+        let mut game = ChessEngine::new();
+        assert!(game.make_move("e2", "e4", ""));
+        assert_eq!(game.turn(), "b");
+        assert!(game.computer_move());
+        assert_eq!(game.turn(), "w");
+        assert_eq!(game.move_count(), 2);
+    }
+
+    #[test]
     fn detects_checkmate() {
         let mut game = ChessEngine::new();
         assert!(game.make_move("f2", "f3", ""));
