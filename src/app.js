@@ -1,126 +1,174 @@
 import init, { ChessEngine } from "../pkg/big_bang_chess_engine.js";
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js";
+import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/controls/OrbitControls.js";
 
-const symbols = { wk:"♔",wq:"♕",wr:"♖",wb:"♗",wn:"♘",wp:"♙",bk:"♚",bq:"♛",br:"♜",bb:"♝",bn:"♞",bp:"♟" };
-const boardElement = document.querySelector("#chessboard");
-const turnName = document.querySelector("#turn-name");
-const gameStatus = document.querySelector("#game-status");
-const moveCount = document.querySelector("#move-count");
-const moveList = document.querySelector("#move-list");
-const hint = document.querySelector("#hint");
+const host=document.querySelector("#scene");
+const ui={
+ turn:document.querySelector("#turn-name"),status:document.querySelector("#game-status"),
+ count:document.querySelector("#move-count"),moves:document.querySelector("#move-list"),
+ hint:document.querySelector("#hint"),sun:document.querySelector("#sun-state"),
+ moon:document.querySelector("#moon-state"),undo:document.querySelector("#undo-move")
+};
+let game,scene,camera,renderer,controls,raycaster,pointer;
+let boardGroup,pieceGroup,markerGroup,stars;
+let selected=null,targets=[],flipped=false,lastTap=0;
+let snapshots=[];
+const squareSize=1,boardY=.18;
+const pieceMeshes=new Map();
+const colors={sun:0xf4c56f,moon:0x9da9e9};
+const pieceNames={k:"King",q:"Queen",r:"Rook",b:"Bishop",n:"Knight",p:"Pawn"};
 
-let game;
-let selectedSquare = null;
-let legalTargets = [];
-let flipped = false;
-
-function squareName(row, col) {
-  return String.fromCharCode(97 + col) + String(8 - row);
+function makeMaterial(color,metalness=.35,roughness=.3,emissive=0x000000){
+ return new THREE.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity:.12});
 }
-
-function renderMoves() {
-  const history = game.moveHistory();
-  moveList.innerHTML = "";
-  if (!history.length) {
-    const empty = document.createElement("li");
-    empty.className = "empty-moves";
-    empty.textContent = "Your story starts here.";
-    moveList.append(empty);
-    return;
-  }
-  for (let i = 0; i < history.length; i += 2) {
-    const item = document.createElement("li");
-    const white = history[i].slice(0, 2) + " → " + history[i].slice(2, 4);
-    const blackMove = history[i + 1]
-      ? "   " + history[i + 1].slice(0, 2) + " → " + history[i + 1].slice(2, 4)
-      : "";
-    item.textContent = (Math.floor(i / 2) + 1) + ". " + white + blackMove;
-    moveList.append(item);
-  }
-  moveList.scrollTop = moveList.scrollHeight;
+function lathe(points,material,segments=32){
+ const geometry=new THREE.LatheGeometry(points.map(([x,y])=>new THREE.Vector2(x,y)),segments);
+ geometry.computeVertexNormals();
+ return new THREE.Mesh(geometry,material);
 }
-
-function render() {
-  boardElement.innerHTML = "";
-  for (let visualRow = 0; visualRow < 8; visualRow++) {
-    for (let visualCol = 0; visualCol < 8; visualCol++) {
-      const actualRow = flipped ? 7 - visualRow : visualRow;
-      const actualCol = flipped ? 7 - visualCol : visualCol;
-      const square = squareName(actualRow, actualCol);
-      const piece = game.piece_at(square);
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "square " + ((actualRow + actualCol) % 2 === 0 ? "light" : "dark");
-      button.setAttribute("aria-label", square + (piece ? ", " + piece : ", empty"));
-      if (square === selectedSquare) button.classList.add("selected");
-      if (legalTargets.includes(square)) button.classList.add(piece ? "capture" : "legal");
-      if (piece) {
-        const glyph = document.createElement("span");
-        glyph.className = "piece " + (piece[0] === "w" ? "white" : "black");
-        glyph.textContent = symbols[piece];
-        button.append(glyph);
-      }
-      button.addEventListener("click", () => handleSquare(square));
-      boardElement.append(button);
-    }
-  }
-
-  const whiteToMove = game.turn() === "w";
-  const status = game.status();
-  gameStatus.textContent = status === "checkmate" ? "Checkmate"
-    : status === "stalemate" ? "Stalemate"
-    : game.isCheck() ? "Check!"
-    : (whiteToMove ? "White" : "Black") + " to move";
-  turnName.textContent = whiteToMove ? "Sun side" : "Moon side";
-  moveCount.textContent = "MOVE " + game.moveCount();
-  renderMoves();
+function pawn(material){
+ const g=new THREE.Group();
+ g.add(lathe([[0,.02],[.25,.02],[.28,.08],[.22,.15],[.13,.23],[.12,.42],[.2,.49],[.18,.54],[0,.54]],material));
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.145,24,16),material);head.position.y=.65;g.add(head);return g;
 }
-
-function handleSquare(square) {
-  if (game.status() !== "ongoing") return;
-  if (selectedSquare && legalTargets.includes(square)) {
-    const moved = game.makeMove(selectedSquare, square, "q");
-    if (moved) {
-      selectedSquare = null;
-      legalTargets = [];
-      hint.textContent = "A move made. What will the other side play?";
-      render();
-      return;
-    }
-  }
-
-  const piece = game.piece_at(square);
-  const currentSide = game.turn();
-  if (piece && piece[0] === currentSide) {
-    selectedSquare = square;
-    legalTargets = Array.from(game.legalMovesFrom(square));
-    hint.textContent = "Choose a highlighted destination. Pawn promotion defaults to a queen.";
-  } else {
-    selectedSquare = null;
-    legalTargets = [];
-    hint.textContent = "Select one of your pieces to see its legal moves.";
-  }
-  render();
+function rook(material){
+ const g=new THREE.Group();
+ g.add(lathe([[0,.02],[.3,.02],[.34,.1],[.25,.17],[.2,.25],[.2,.66],[.28,.72],[.28,.8],[.2,.83],[.2,.91],[0,.91]],material));
+ const cap=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,.13,4),material);cap.position.y=.96;cap.rotation.y=Math.PI/4;g.add(cap);return g;
 }
-
-document.querySelector("#new-game").addEventListener("click", () => {
-  game.reset();
-  selectedSquare = null;
-  legalTargets = [];
-  hint.textContent = "A fresh game. Sun moves first.";
-  render();
-});
-document.querySelector("#flip-board").addEventListener("click", () => {
-  flipped = !flipped;
-  render();
-});
-
-async function start() {
-  await init();
-  game = new ChessEngine();
-  render();
+function bishop(material){
+ const g=new THREE.Group();
+ g.add(lathe([[0,.02],[.29,.02],[.32,.1],[.23,.18],[.16,.28],[.13,.58],[.2,.69],[.19,.76],[.12,.8],[0,.8]],material));
+ const orb=new THREE.Mesh(new THREE.SphereGeometry(.105,20,14),material);orb.position.y=.88;g.add(orb);
+ const slash=new THREE.Mesh(new THREE.TorusGeometry(.13,.025,8,24),makeMaterial(0xf4d99b,.5,.25));slash.position.y=.9;slash.rotation.x=Math.PI/2;g.add(slash);return g;
 }
-start().catch(error => {
-  console.error("Could not load the Rust chess engine:", error);
-  gameStatus.textContent = "Engine failed to load";
-  hint.textContent = "The WebAssembly engine did not load. Check that the site build created the pkg folder.";
-});
+function queen(material){
+ const g=lathe([[0,.02],[.31,.02],[.35,.1],[.24,.18],[.17,.3],[.14,.65],[.23,.75],[.24,.84],[.15,.89],[.12,.96],[0,.96]],material);
+ for(let i=0;i<5;i++){const a=i*Math.PI*2/5;const orb=new THREE.Mesh(new THREE.SphereGeometry(.075,12,10),material);orb.position.set(Math.cos(a)*.2,1.02,Math.sin(a)*.2);g.add(orb)}
+ const crown=new THREE.Mesh(new THREE.SphereGeometry(.1,16,12),material);crown.position.y=1.08;g.add(crown);return g;
+}
+function king(material){
+ const g=lathe([[0,.02],[.31,.02],[.35,.1],[.24,.18],[.17,.3],[.15,.7],[.24,.8],[.23,.9],[.13,.95],[0,.95]],material);
+ const stem=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.3,12),material);stem.position.y=1.08;g.add(stem);
+ const crossH=new THREE.Mesh(new THREE.BoxGeometry(.28,.045,.06),material);crossH.position.y=1.16;g.add(crossH);
+ const crossV=new THREE.Mesh(new THREE.BoxGeometry(.06,.25,.06),material);crossV.position.y=1.17;g.add(crossV);return g;
+}
+function knight(material){
+ const g=new THREE.Group();
+ g.add(lathe([[0,.02],[.3,.02],[.34,.1],[.24,.18],[.16,.27],[.14,.42],[.22,.48],[.18,.55],[0,.55]],material));
+ const neck=new THREE.Mesh(new THREE.BoxGeometry(.22,.46,.24),material);neck.position.set(0,.72,-.04);neck.rotation.x=-.22;g.add(neck);
+ const head=new THREE.Mesh(new THREE.BoxGeometry(.28,.34,.32),material);head.position.set(0,.99,-.08);head.rotation.x=-.15;g.add(head);
+ const muzzle=new THREE.Mesh(new THREE.ConeGeometry(.13,.25,4),material);muzzle.position.set(0,.91,-.31);muzzle.rotation.x=-Math.PI/2;g.add(muzzle);
+ const ear=new THREE.Mesh(new THREE.ConeGeometry(.07,.23,4),material);ear.position.set(-.09,1.22,-.03);ear.rotation.z=-.18;g.add(ear);
+ const ear2=ear.clone();ear2.position.x=.09;g.add(ear2);return g;
+}
+function buildPiece(type,color){
+ const mat=makeMaterial(color=== "w"?0xf2e7ce:0x424c72,color==="w"?.45:.65,color==="w"?.26:.3,color==="w"?0x47301a:0x151a3b);
+ const p=type[1];let g;
+ if(p==="p")g=pawn(mat);else if(p==="r")g=rook(mat);else if(p==="n")g=knight(mat);else if(p==="b")g=bishop(mat);else if(p==="q")g=queen(mat);else g=king(mat);
+ g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.31,.018,8,40),makeMaterial(color==="w"?0xf5c66f:0xaeb9fa,.6,.25,color==="w"?0x9b5e1b:0x424a9b));
+ ring.rotation.x=Math.PI/2;ring.position.y=.025;g.add(ring);
+ return g;
+}
+function coord(square){const file=square.charCodeAt(0)-97,rank=Number(square[1])-1;return {x:(file-3.5)*squareSize,z:(3.5-rank)*squareSize};}
+function squareAt(x,z){const file=Math.round(x/squareSize+3.5),rank=Math.round(3.5-z/squareSize);if(file<0||file>7||rank<0||rank>7)return null;return String.fromCharCode(97+file)+rank;}
+function makeBoard(){
+ boardGroup=new THREE.Group();scene.add(boardGroup);
+ const base=new THREE.Mesh(new THREE.BoxGeometry(8.45,.32,8.45),makeMaterial(0x151b2b,.65,.32));base.position.y=0;base.receiveShadow=true;base.castShadow=true;boardGroup.add(base);
+ const edge=new THREE.Mesh(new THREE.BoxGeometry(8.55,.1,8.55),makeMaterial(0x9d744b,.72,.26,0x241407));edge.position.y=-.17;boardGroup.add(edge);
+ const light=makeMaterial(0xc9bda6,.18,.45),dark=makeMaterial(0x454c70,.32,.38);
+ for(let r=0;r<8;r++)for(let f=0;f<8;f++){
+  const tile=new THREE.Mesh(new THREE.BoxGeometry(.995,.07,.995),(r+f)%2===0?light:dark);
+  tile.position.set((f-3.5),boardY,(3.5-r));tile.receiveShadow=true;tile.userData.square=String.fromCharCode(97+f)+(8-r);boardGroup.add(tile);
+ }
+ const rim=new THREE.Mesh(new THREE.BoxGeometry(8.65,.06,8.65),makeMaterial(0x8d6a4b,.8,.25));rim.position.y=-.22;boardGroup.add(rim);
+}
+function makeStars(){
+ const count=850,positions=new Float32Array(count*3);
+ for(let i=0;i<count;i++){const radius=THREE.MathUtils.randFloat(8,27),theta=Math.random()*Math.PI*2,phi=Math.acos(THREE.MathUtils.randFloat(-1,1));positions[i*3]=radius*Math.sin(phi)*Math.cos(theta);positions[i*3+1]=radius*Math.cos(phi);positions[i*3+2]=radius*Math.sin(phi)*Math.sin(theta)}
+ const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.BufferAttribute(positions,3));
+ stars=new THREE.Points(geo,new THREE.PointsMaterial({color:0xc5d0ef,size:.035,transparent:true,opacity:.75}));scene.add(stars);
+}
+function makeBackdrop(){
+ const sun=new THREE.Mesh(new THREE.SphereGeometry(.62,32,24),new THREE.MeshBasicMaterial({color:0xffc66e}));sun.position.set(-6,4,-5);scene.add(sun);
+ const glow=new THREE.PointLight(0xffbd69,38,24);glow.position.copy(sun.position);scene.add(glow);
+ const moon=new THREE.Mesh(new THREE.SphereGeometry(.52,32,24),new THREE.MeshStandardMaterial({color:0xc1c8ed,emissive:0x454c8d,emissiveIntensity:.8,roughness:.7}));moon.position.set(6,3,-4);scene.add(moon);
+ const moonLight=new THREE.PointLight(0x8797ef,24,18);moonLight.position.copy(moon.position);scene.add(moonLight);
+}
+function initScene(){
+ scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x0b1223,.018);
+ camera=new THREE.PerspectiveCamera(38,1,.1,100);camera.position.set(8,10,11);
+ renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:"high-performance"});
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+ host.innerHTML="";host.append(renderer.domElement);
+ controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.075;controls.minDistance=7;controls.maxDistance=19;controls.maxPolarAngle=Math.PI*.48;controls.target.set(0,.1,0);controls.enablePan=false;
+ scene.add(new THREE.HemisphereLight(0xc8d5ff,0x242033,2.1));
+ const key=new THREE.DirectionalLight(0xffe0b1,3.1);key.position.set(-5,10,7);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-7;key.shadow.camera.right=7;key.shadow.camera.top=7;key.shadow.camera.bottom=-7;scene.add(key);
+ const fill=new THREE.DirectionalLight(0x8799ff,2.3);fill.position.set(7,6,-6);scene.add(fill);
+ makeStars();makeBackdrop();makeBoard();pieceGroup=new THREE.Group();scene.add(pieceGroup);markerGroup=new THREE.Group();scene.add(markerGroup);
+ raycaster=new THREE.Raycaster();pointer=new THREE.Vector2();
+ const resize=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)};
+ new ResizeObserver(resize).observe(host);resize();
+ renderer.domElement.addEventListener("pointerup",onBoardPointer);
+ renderer.domElement.addEventListener("dblclick",e=>{e.preventDefault();controls.reset()});
+ renderer.setAnimationLoop(()=>{controls.update();stars.rotation.y+=.00008;renderer.render(scene,camera)});
+}
+function clearGroup(group){while(group.children.length){const o=group.children.pop();if(o.geometry)o.geometry.dispose()}}
+function renderPieces(){
+ clearGroup(pieceGroup);pieceMeshes.clear();
+ for(let rank=1;rank<=8;rank++)for(let file=0;file<8;file++){
+  const square=String.fromCharCode(97+file)+rank,piece=game.piece_at(square);if(!piece)continue;
+  const model=buildPiece(piece,piece[0]),pos=coord(square);model.position.set(pos.x,boardY+.055,pos.z);
+  model.userData={square,piece};pieceGroup.add(model);pieceMeshes.set(square,model);
+ }
+}
+function renderMarkers(){
+ clearGroup(markerGroup);
+ const addRing=(square,color,radius=.39)=>{const p=coord(square),mesh=new THREE.Mesh(new THREE.RingGeometry(radius-.025,radius,48),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9,side:THREE.DoubleSide}));mesh.rotation.x=-Math.PI/2;mesh.position.set(p.x,boardY+.12,p.z);markerGroup.add(mesh)};
+ if(selected)addRing(selected,0xffd36f,.43);
+ for(const s of targets){const p=coord(s),piece=game.piece_at(s);if(piece){addRing(s,0xff9869,.42)}else{const dot=new THREE.Mesh(new THREE.CircleGeometry(.12,24),new THREE.MeshBasicMaterial({color:0x7de2c0,transparent:true,opacity:.85}));dot.rotation.x=-Math.PI/2;dot.position.set(p.x,boardY+.13,p.z);markerGroup.add(dot)}}
+}
+function renderUI(){
+ const white=game.turn()==="w",status=game.status(),count=game.moveCount();
+ ui.turn.textContent=white?"SUN SIDE":"MOON SIDE";ui.turn.style.color=white?"#f4c56f":"#b6baf5";
+ ui.status.textContent=status==="checkmate"?"Checkmate":status==="stalemate"?"Stalemate":game.isCheck()?"Check!":(white?"White":"Black")+" to move";
+ ui.count.textContent="MOVE "+String(count).padStart(2,"0");
+ ui.sun.textContent=white?"YOUR TURN":"WAITING";ui.sun.classList.toggle("active",white);
+ ui.moon.textContent=white?"WAITING":"YOUR TURN";ui.moon.classList.toggle("active",!white);
+ const history=game.moveHistory();ui.moves.innerHTML="";
+ if(!history.length){const li=document.createElement("li");li.className="empty";li.textContent="The first move is yours.";ui.moves.append(li)}
+ for(let i=0;i<history.length;i+=2){const li=document.createElement("li");li.textContent=(i/2+1)+". "+history[i].slice(0,2)+" → "+history[i].slice(2,4)+(history[i+1]?"     "+history[i+1].slice(0,2)+" → "+history[i+1].slice(2,4):"");ui.moves.append(li)}
+ ui.moves.scrollTop=ui.moves.scrollHeight;ui.undo.disabled=count===0;
+ if(status!=="ongoing")ui.hint.textContent=status==="checkmate"?"Checkmate. The "+(white?"Moon":"Sun")+" wins. Start a new game to play again.":"Stalemate. The game is a draw.";
+}
+function render(){renderPieces();renderMarkers();renderUI()}
+function onBoardPointer(event){
+ if(event.button!==undefined&&event.button!==0)return;
+ const rect=renderer.domElement.getBoundingClientRect();pointer.x=((event.clientX-rect.left)/rect.width)*2-1;pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;
+ raycaster.setFromCamera(pointer,camera);
+ const hits=raycaster.intersectObjects([...pieceGroup.children,...boardGroup.children],true);
+ let square=null;
+ for(const hit of hits){let o=hit.object;while(o&&o!==scene&&!o.userData.square)o=o.parent;if(o?.userData.square){square=o.userData.square;break}}
+ if(!square)return;
+ const piece=game.piece_at(square),side=game.turn();
+ if(selected&&targets.includes(square)){
+  snapshots.push(game.moveHistory().slice());const moving=game.piece_at(selected);
+  const promotion=moving==="wp"&&square[1]==="8"||moving==="bp"&&square[1]==="1"?"q":"";
+  if(game.makeMove(selected,square,promotion)){selected=null;targets=[];render();return}
+ }
+ if(piece&&piece[0]===side){selected=square;targets=Array.from(game.legalMovesFrom(square));ui.hint.textContent="Choose a glowing destination. Captures are marked in warm light."}
+ else{selected=null;targets=[];ui.hint.textContent="Select one of your pieces to see its legal moves."}
+ renderMarkers();
+}
+function reset(){game.reset();snapshots=[];selected=null;targets=[];ui.hint.textContent="A new cosmic match. Sun moves first.";render()}
+document.querySelector("#reset-game").addEventListener("click",reset);
+document.querySelector("#undo-move").addEventListener("click",()=>{ui.hint.textContent="Undo is not yet available in this first 3D build. Start a new game to reset.";});
+document.querySelector("#flip-board").addEventListener("click",()=>{flipped=!flipped;camera.position.set(8,10,11).multiplyScalar(flipped?-1:1);controls.target.set(0,.1,0);controls.update()});
+document.querySelector("#camera-home").addEventListener("click",()=>controls.reset());
+document.querySelector("#flip-view").addEventListener("click",()=>{camera.position.set(-camera.position.x,camera.position.y,-camera.position.z);controls.update()});
+async function start(){
+ await init();game=new ChessEngine();initScene();render();
+}
+start().catch(error=>{console.error(error);host.innerHTML='<div class="loading"><span>☄</span><b>Could not start the 3D board.</b><small>Check WebGL support and reload the page.</small></div>';ui.status.textContent="3D engine unavailable";ui.hint.textContent=String(error.message||error)});
