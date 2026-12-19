@@ -28,7 +28,9 @@ const piecePrototypeCache=new Map();
 // 🟩 PERFORMANCE SETTINGS: Eco, Balanced, and Quality adjust rendering cost.
 // 🟪 TIP: Eco is a good starting point for older phones and laptops.
 const performanceSettings={mode:'balanced',stars:true,glow:true};
-try{performanceSettings.mode=localStorage.getItem('bbc-performance')||'balanced';performanceSettings.stars=localStorage.getItem('bbc-stars')!=='false';performanceSettings.glow=localStorage.getItem('bbc-glow')!=='false'}catch(_storageError){}
+let cameraStyle='slide';
+try{performanceSettings.mode=localStorage.getItem('bbc-performance')||'balanced';performanceSettings.stars=localStorage.getItem('bbc-stars')!=='false';performanceSettings.glow=localStorage.getItem('bbc-glow')!=='false';cameraStyle=localStorage.getItem('bbc-camera-style')||'slide'}catch(_storageError){}
+if(!['slide','arc','fixed'].includes(cameraStyle))cameraStyle='slide';
 function drawFrame(){if(renderer&&scene&&camera)renderer.render(scene,camera)}
 
 // 🟦 MATERIALS & PIECES: reusable low-poly shapes keep the scene lightweight.
@@ -264,28 +266,36 @@ function renderUI(){
  if(status!=="ongoing")ui.hint.textContent=status==="checkmate"?"Checkmate. The "+(white?"Moon":"Sun")+" wins. Start a new game to play again.":"Stalemate. The game is a draw.";
 }
 function render(){renderPieces();renderMarkers();renderUI();drawFrame()}
-// 🟩 CAMERA TRANSITION: smoothly orbit to the other player's side.
-// 🟪 TIP: Smoothstep easing avoids a sudden camera snap on phones and desktops.
-function animateCameraTo(destination,duration=2500){
+// 🟩 CAMERA TRANSITION: a short, comfortable move instead of a full 180-degree spin.
+ // 🟪 TIP: The selected style changes the destination; this animation eases between two nearby views.
+function animateCameraTo(destination,duration=1350){
  return new Promise(resolve=>{
-  const target=controls.target.clone();
-  const startOffset=camera.position.clone().sub(target);
-  const endOffset=destination.clone().sub(target);
+  const target=controls.target.clone(),start=camera.position.clone();
   const began=performance.now();
   const tick=now=>{
    const raw=Math.min(1,(now-began)/duration);
-   // 🟩 CINEMATIC ORBIT: rotate around the board instead of cutting straight through it.
-   // 🟪 TIP: The gentle lift and ease-in/ease-out make the Moon's reveal feel deliberate.
-   const eased=raw<.5?4*raw*raw*raw:1-Math.pow(-2*raw+2,3)/2;
-   const orbit=startOffset.clone().applyAxisAngle(new THREE.Vector3(0,1,0),Math.PI*eased);
-   const arc=Math.sin(Math.PI*eased)*1.05;
-   camera.position.copy(target).add(orbit);
-   camera.position.y+=arc;
+   const eased=raw*raw*(3-2*raw);
+   camera.position.lerpVectors(start,destination,eased);
+   // A tiny lift adds depth to the arc without making the horizon roll or spin.
+   camera.position.y+=Math.sin(Math.PI*eased)*0.16;
    camera.lookAt(target);controls.update();drawFrame();
    if(raw<1)requestAnimationFrame(tick);else{camera.position.copy(destination);camera.lookAt(target);controls.update();drawFrame();resolve()}
   };
   requestAnimationFrame(tick);
  });
+}
+// 🟩 CAMERA STYLE: calculate a small destination change around the board.
+// Slide is almost stationary, Arc moves a little farther, and Fixed does not move.
+function cameraDestinationForTurn(position){
+ const target=controls.target.clone(),offset=position.clone().sub(target);
+ const angle=cameraStyle==='arc'?THREE.MathUtils.degToRad(32):cameraStyle==='slide'?THREE.MathUtils.degToRad(12):0;
+ const zoom=cameraStyle==='slide'?0.975:1;
+ offset.applyAxisAngle(new THREE.Vector3(0,1,0),angle).multiplyScalar(zoom);
+ return target.add(offset);
+}
+function transitionCameraTo(destination,duration=1350){
+ if(cameraStyle==='fixed')return Promise.resolve();
+ return animateCameraTo(destination,duration);
 }
 // 🟩 CELESTIAL LIGHTING: fade the Sun down and let Moon's cool light take over.
  // 🟪 TIP: The board dims gradually, so the turn change feels atmospheric rather than abrupt.
@@ -334,7 +344,7 @@ async function playMoonTurn(){
  ui.turn.textContent="MOON WAKING UP";ui.status.textContent="The Moon stirs in its sleep…";
  ui.moon.textContent="WAKING UP";ui.hint.textContent="A little cosmic stretch… the Moon is waking from hibernation.";
  await Promise.all([
-  animateCameraTo(new THREE.Vector3(-whiteCameraPosition.x,whiteCameraPosition.y,-whiteCameraPosition.z)),
+  transitionCameraTo(cameraDestinationForTurn(whiteCameraPosition),1350),
   animateTurnLighting(true,1550)
  ]);
  if(sequence!==turnSequence)return;
@@ -355,7 +365,7 @@ async function playMoonTurn(){
  }else render();
  if(sequence!==turnSequence)return;
  await new Promise(resolve=>setTimeout(resolve,300));
- if(whiteCameraPosition)await Promise.all([animateCameraTo(whiteCameraPosition,2500),animateTurnLighting(false,1550)]);
+ if(whiteCameraPosition)await Promise.all([transitionCameraTo(whiteCameraPosition,1350),animateTurnLighting(false,1550)]);
  if(sequence!==turnSequence)return;
  whiteCameraPosition=null;turnTransition=false;controls.enabled=true;render();
 }
@@ -413,7 +423,18 @@ function applySceneToggles(){
  try{localStorage.setItem('bbc-stars',String(performanceSettings.stars));localStorage.setItem('bbc-glow',String(performanceSettings.glow))}catch(_storageError){}
  drawFrame();
 }
+function applyCameraStyle(style){
+ if(!['slide','arc','fixed'].includes(style))style='slide';
+ cameraStyle=style;
+ try{localStorage.setItem('bbc-camera-style',style)}catch(_storageError){}
+ document.querySelectorAll('[data-camera-style]').forEach(button=>{
+  const active=button.dataset.cameraStyle===style;
+  button.classList.toggle('selected',active);button.setAttribute('aria-pressed',String(active));
+ });
+}
 function wireExperienceControls(){
+ document.querySelectorAll('[data-camera-style]').forEach(button=>button.addEventListener('click',()=>applyCameraStyle(button.dataset.cameraStyle)));
+ applyCameraStyle(cameraStyle);
  document.querySelectorAll('[data-performance]').forEach(button=>button.addEventListener('click',()=>applyPerformanceMode(button.dataset.performance)));
  document.querySelector('#stars-toggle').addEventListener('click',()=>{performanceSettings.stars=!performanceSettings.stars;applySceneToggles()});
  document.querySelector('#glow-toggle').addEventListener('click',()=>{performanceSettings.glow=!performanceSettings.glow;applySceneToggles()});
