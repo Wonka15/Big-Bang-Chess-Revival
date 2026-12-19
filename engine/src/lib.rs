@@ -94,3 +94,34 @@ impl ChessEngine {
         self.history.len()
     }
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn starting_position_has_twenty_legal_moves() {
+        assert_eq!(Board::default().legal_moves().count(), 20);
+    }
+
+    #[test]
+    fn engine_accepts_legal_moves_and_rejects_illegal_moves() {
+        let mut game = ChessEngine::new();
+        assert!(game.make_move("e2", "e4", ""));
+        assert!(game.make_move("e7", "e5", ""));
+        assert!(!game.make_move("e2", "e5", ""));
+        assert_eq!(game.move_count(), 2);
+    }
+
+    #[test]
+    fn detects_checkmate() {
+        let mut game = ChessEngine::new();
+        assert!(game.make_move("f2", "f3", ""));
+        assert!(game.make_move("e7", "e5", ""));
+        assert!(game.make_move("g2", "g4", ""));
+        assert!(game.make_move("d8", "h4", ""));
+        assert_eq!(game.status(), "checkmate");
+        assert!(game.is_check());
+    }
+}
