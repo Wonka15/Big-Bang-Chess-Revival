@@ -13,7 +13,7 @@ const ui={
 };
 let game,scene,camera,renderer,controls,raycaster,pointer;
 let boardGroup,pieceGroup,markerGroup;
-let selected=null,targets=[],flipped=false;
+let selected=null,targets=[],flipped=false,pointerStart=null;
 
 const squareSize=1,boardY=.18;
 const piecePrototypeCache=new Map();
@@ -121,7 +121,14 @@ function initScene(){
  const resize=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);drawFrame()};
  new ResizeObserver(resize).observe(host);resize();
  controls.addEventListener("change",drawFrame);
- renderer.domElement.addEventListener("pointerup",onBoardPointer);
+ renderer.domElement.addEventListener("pointerdown",event=>{pointerStart={x:event.clientX,y:event.clientY};});
+ renderer.domElement.addEventListener("pointerup",event=>{
+  if(!pointerStart)return;
+  const moved=Math.hypot(event.clientX-pointerStart.x,event.clientY-pointerStart.y);
+  pointerStart=null;
+  // 🟪 TIP: A short tap selects a square; a drag belongs to the orbit camera.
+  if(moved<8)onBoardPointer(event);
+ });
  renderer.domElement.addEventListener("dblclick",e=>{e.preventDefault();controls.reset()});
  controls.update();drawFrame();
 }
