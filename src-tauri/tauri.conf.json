@@ -1,0 +1,31 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Big Bang Chess",
+  "version": "0.1.0",
+  "identifier": "com.wonka15.bigbangchess",
+  "build": {
+    "frontendDist": "../app-dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Big Bang Chess",
+        "width": 1120,
+        "height": 820,
+        "minWidth": 720,
+        "minHeight": 620,
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["dmg"],
+    "category": "Game",
+    "shortDescription": "A retro-inspired chess game",
+    "longDescription": "A cosmic, Macintosh-inspired chess game powered by a Rust chess engine."
+  }
+}
