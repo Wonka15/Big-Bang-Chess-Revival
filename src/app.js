@@ -16,7 +16,7 @@ let boardGroup,pieceGroup,markerGroup,starfield,resizeScene;
 // 🟩 TURN LIGHTS: these lights follow the Sun side / Moon side turn.
 let sunTurnLight,moonTurnLight,sunBackdropGlow,moonBackdropGlow;
 let lightingFrame=null,lastLightingSide=null;
-let selected=null,targets=[],flipped=false,pointerStart=null;
+let selected=null,targets=[],flipped=false;
 // 🟪 TIP: startupStage helps us show the actual step that failed on a phone.
 let startupStage="Loading the game";
 
@@ -124,17 +124,17 @@ function stopStarTwinkle(){
 function updateTurnLighting(){ drawFrame(); }
 
 function makeBackdrop(){
- const sun=new THREE.Mesh(new THREE.SphereGeometry(.62,32,24),new THREE.MeshBasicMaterial({color:0xffc66e}));sun.position.set(-6,4,-5);scene.add(sun);
+ const sun=new THREE.Mesh(new THREE.SphereGeometry(.62,32,24),new THREE.MeshBasicMaterial({color:0xffc66e}));sun.position.set(-2.7,7.5,2.6);scene.add(sun);
  sunBackdropGlow=new THREE.PointLight(0xffbd69,18,24);sunBackdropGlow.position.copy(sun.position);scene.add(sunBackdropGlow);
- const moon=new THREE.Mesh(new THREE.SphereGeometry(.52,32,24),new THREE.MeshStandardMaterial({color:0xc1c8ed,emissive:0x454c8d,emissiveIntensity:.8,roughness:.7}));moon.position.set(6,3,-4);scene.add(moon);
+ const moon=new THREE.Mesh(new THREE.SphereGeometry(.52,32,24),new THREE.MeshStandardMaterial({color:0xc1c8ed,emissive:0x454c8d,emissiveIntensity:.8,roughness:.7}));moon.position.set(2.7,7.5,-2.6);scene.add(moon);
  moonBackdropGlow=new THREE.PointLight(0x8797ef,14,18);moonBackdropGlow.position.copy(moon.position);scene.add(moonBackdropGlow);
- // 🟩 GREEN: Each spotlight is aimed at its side of the board, not at the camera.
- // 🟪 TIP: intensity 0 means the light starts off; updateTurnLighting() fades it in.
+ // 🟩 GREEN: Sun hangs above White's half; Moon hangs above Black's half.
+ // 🟪 TIP: Their warm and cool spotlights point down at their own ranks.
  sunTurnLight=new THREE.SpotLight(0xffd18a,2.8,25,Math.PI/3,0.72,1.4);
- sunTurnLight.position.set(-5,9,6);sunTurnLight.target.position.set(0,0.15,2.7);
+ sunTurnLight.position.set(-2.8,8.5,2.8);sunTurnLight.target.position.set(0,0.15,2.25);
  scene.add(sunTurnLight,sunTurnLight.target);
  moonTurnLight=new THREE.SpotLight(0xaabaff,2.6,25,Math.PI/3,0.72,1.4);
- moonTurnLight.position.set(5,9,-6);moonTurnLight.target.position.set(0,0.15,-2.7);
+ moonTurnLight.position.set(2.8,8.5,-2.8);moonTurnLight.target.position.set(0,0.15,-2.25);
  scene.add(moonTurnLight,moonTurnLight.target);
 }
 // 🟦 SCENE SETUP: camera, lights, board, and touch-friendly controls.
@@ -162,14 +162,10 @@ function initScene(){
  resizeScene=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);drawFrame()};
  new ResizeObserver(resizeScene).observe(host);resizeScene();
  controls.addEventListener("change",drawFrame);
- renderer.domElement.addEventListener("pointerdown",event=>{pointerStart={x:event.clientX,y:event.clientY};});
- renderer.domElement.addEventListener("pointerup",event=>{
-  if(!pointerStart)return;
-  const moved=Math.hypot(event.clientX-pointerStart.x,event.clientY-pointerStart.y);
-  pointerStart=null;
-  // 🟪 TIP: A short tap selects a square; a drag belongs to the orbit camera.
-  if(moved<8)onBoardPointer(event);
- });
+ // 🟩 TAP INPUT: use the browser's click event for taps on both touchscreens and mice.
+ // OrbitControls keeps pointer-drag gestures for rotating the camera.
+ // 🟪 TIP: A tap produces one click; a drag rotates the scene without moving a piece.
+ renderer.domElement.addEventListener("click",event=>onBoardPointer(event),true);
  renderer.domElement.addEventListener("dblclick",e=>{e.preventDefault();controls.reset()});
  controls.update();drawFrame();
 }
