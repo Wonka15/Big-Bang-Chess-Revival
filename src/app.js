@@ -102,8 +102,8 @@ let starMaterial=null,starAnimationFrame=0,starClockStart=0;
 // 🟩 ENDGAME SKY: rain falls around Moon while Sun's little orbiting fireballs shed sparks.
 let endgameSkyGroup=null,endgameSkyFrame=0,endgameSkyActive=false,endgameSkyStart=0;
 let moonRainGeometry=null,sunBurstGeometry=null,moonRainPositions=null,sunBurstPositions=null;
-// 🟩 MOOD EFFECTS: show Moon's rain and Sun's victory burst only when Sun has a material lead.
-let moonRainEffect=null,sunVictoryEffect=null;
+// 🟩 MOOD EFFECTS: Sun's celebration brightness scales with its material lead.
+let moonRainEffect=null,sunVictoryEffect=null,sunSparkMaterial=null;
 const sunOrbitBalls=[];
 function makeEndgameSky(){
  endgameSkyGroup=new THREE.Group();scene.add(endgameSkyGroup);
@@ -133,7 +133,9 @@ function makeEndgameSky(){
   sunBurstPositions[k+2]=sunCenter.z+Math.sin(a)*radius;
  }
  sunBurstGeometry=new THREE.BufferGeometry();sunBurstGeometry.setAttribute("position",new THREE.BufferAttribute(sunBurstPositions,3));
- sunVictoryEffect.add(new THREE.Points(sunBurstGeometry,new THREE.PointsMaterial({color:0xffad48,size:.075,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false})));
+ // 🟩 Keep the spark material so the mood controller can brighten it without rebuilding geometry.
+ sunSparkMaterial=new THREE.PointsMaterial({color:0xffad48,size:.075,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false});
+ sunVictoryEffect.add(new THREE.Points(sunBurstGeometry,sunSparkMaterial));
  endgameSkyGroup.visible=false;
 }
 function animateEndgameSky(now){
@@ -171,8 +173,18 @@ function setEndgameSkyActive(active,advantage=0){
  // A negative score means Sun is ahead, so Moon's rain and Sun's celebration appear together.
  endgameSkyActive=active;endgameSkyGroup.visible=active;
  const sunIsWinning=advantage<=-2;
+ // 🟩 Scale celebration smoothly: a 2-point lead is a gentle glow; a 10+ point lead is a full burst.
+ const lead=Math.max(0,-advantage);
+ const strength=THREE.MathUtils.clamp((lead-2)/8,0,1);
  if(moonRainEffect)moonRainEffect.visible=active&&sunIsWinning;
- if(sunVictoryEffect)sunVictoryEffect.visible=active&&sunIsWinning;
+ if(sunVictoryEffect){
+  sunVictoryEffect.visible=active&&sunIsWinning;
+  sunVictoryEffect.scale.setScalar(1+strength*.65);
+ }
+ if(sunSparkMaterial){
+  sunSparkMaterial.opacity=.45+strength*.5;
+  sunSparkMaterial.size=.055+strength*.065;
+ }
  if(active){
   if(!endgameSkyFrame){endgameSkyStart=0;endgameSkyFrame=requestAnimationFrame(animateEndgameSky)}
  }else{
