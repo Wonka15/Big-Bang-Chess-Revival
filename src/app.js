@@ -14,7 +14,7 @@ const ui={
 let game,scene,camera,renderer,controls,raycaster,pointer;
 let boardGroup,pieceGroup,markerGroup,starfield,resizeScene;
 // 🟩 TURN LIGHTS: these lights follow the Sun side / Moon side turn.
-let sunTurnLight,moonTurnLight,sunBackdropGlow,moonBackdropGlow;
+let sunTurnLight,moonTurnLight,sunBackdropGlow,moonBackdropGlow,sunDisc;
 let ambientLight,sunKeyLight,moonFillLight;
 let lightingFrame=null,lastLightingSide=null;
 let selected=null,targets=[],flipped=false,playerSide="w";
@@ -215,13 +215,24 @@ function stopStarTwinkle(){
  starAnimationFrame=0;
 }
 
-// 🟩 DUAL CELESTIAL LIGHTING: both sides stay illuminated throughout the match.
-// 🟪 TIP: Turn changes update the labels only; the Sun and Moon lights remain on.
-function updateTurnLighting(){ drawFrame(); }
+// 🟩 TURN-BASED CELESTIAL LIGHTING: only the active side gets its full-color glow.
+// 🟪 TIP: Sun's disc is also muted on Moon's turn; changing lights alone would leave it bright yellow.
+function updateTurnLighting(whiteTurn=game?.turn()==="w"){
+ const glow=performanceSettings.glow;
+ if(sunBackdropGlow)sunBackdropGlow.intensity=whiteTurn&&glow?16:0;
+ if(sunTurnLight)sunTurnLight.intensity=whiteTurn&&glow?3.1:0;
+ if(sunKeyLight)sunKeyLight.intensity=whiteTurn?2.4:.18;
+ if(ambientLight)ambientLight.intensity=whiteTurn?2.1:.55;
+ if(moonFillLight)moonFillLight.intensity=whiteTurn?2.3:2.8;
+ if(moonTurnLight)moonTurnLight.intensity=!whiteTurn&&glow?3.5:0;
+ if(moonBackdropGlow)moonBackdropGlow.intensity=!whiteTurn&&glow?14:0;
+ if(sunDisc?.material?.color)sunDisc.material.color.set(whiteTurn?0xffc66e:0x514b65);
+ drawFrame();
+}
 
 function makeBackdrop(){
- const sun=new THREE.Mesh(new THREE.SphereGeometry(.62,32,24),new THREE.MeshBasicMaterial({color:0xffc66e}));sun.position.set(-2.7,7.5,-2.6);scene.add(sun);
- sunBackdropGlow=new THREE.PointLight(0xffa52f,16,24);sunBackdropGlow.position.copy(sun.position);scene.add(sunBackdropGlow);
+ sunDisc=new THREE.Mesh(new THREE.SphereGeometry(.62,32,24),new THREE.MeshBasicMaterial({color:0xffc66e}));sunDisc.position.set(-2.7,7.5,-2.6);scene.add(sunDisc);
+ sunBackdropGlow=new THREE.PointLight(0xffa52f,16,24);sunBackdropGlow.position.copy(sunDisc.position);scene.add(sunBackdropGlow);
  const moon=new THREE.Mesh(new THREE.SphereGeometry(.52,32,24),new THREE.MeshStandardMaterial({color:0xc1c8ed,emissive:0x454c8d,emissiveIntensity:.8,roughness:.7}));moon.position.set(2.7,7.5,2.6);scene.add(moon);
  moonBackdropGlow=new THREE.PointLight(0x8797ef,14,18);moonBackdropGlow.position.copy(moon.position);scene.add(moonBackdropGlow);
  makeEndgameSky();
@@ -494,19 +505,24 @@ function transitionCameraTo(destination,duration=1350){
 // 🟩 CELESTIAL LIGHTING: fade the Sun down and let Moon's cool light take over.
  // 🟪 TIP: The board dims gradually, so the turn change feels atmospheric rather than abrupt.
 function animateTurnLighting(moonSide,duration=1050){
+ const glow=performanceSettings.glow;
  const values=[
-  [sunBackdropGlow,sunBackdropGlow?.intensity??0,moonSide?0:16],
-  [sunTurnLight,sunTurnLight?.intensity??0,moonSide ? 0.08 : 3.1],
-  [ambientLight,ambientLight?.intensity??0,moonSide ? 0.55 : 2.1],
-  [sunKeyLight,sunKeyLight?.intensity??0,moonSide ? 0.18 : 2.4],
+  [sunBackdropGlow,sunBackdropGlow?.intensity??0,!moonSide&&glow?16:0],
+  [sunTurnLight,sunTurnLight?.intensity??0,!moonSide&&glow?3.1:0],
+  [ambientLight,ambientLight?.intensity??0,moonSide?0.55:2.1],
+  [sunKeyLight,sunKeyLight?.intensity??0,moonSide?0.18:2.4],
   [moonFillLight,moonFillLight?.intensity??0,moonSide?2.8:2.3],
-  [moonTurnLight,moonTurnLight?.intensity??0,moonSide?3.5:2.6]
+  [moonTurnLight,moonTurnLight?.intensity??0,moonSide&&glow?3.5:0],
+  [moonBackdropGlow,moonBackdropGlow?.intensity??0,moonSide&&glow?14:0]
  ];
+ const sunColor=sunDisc?.material?.color?.clone();
+ const targetSunColor=new THREE.Color(moonSide?0x514b65:0xffc66e);
  return new Promise(resolve=>{
   const began=performance.now();
   const tick=now=>{
    const raw=Math.min(1,(now-began)/duration),t=raw*raw*(3-2*raw);
    for(const [light,from,to] of values)if(light)light.intensity=THREE.MathUtils.lerp(from,to,t);
+   if(sunColor&&sunDisc?.material)sunDisc.material.color.copy(sunColor).lerp(targetSunColor,t);
    drawFrame();
    if(raw<1)requestAnimationFrame(tick);else resolve();
   };
@@ -616,10 +632,7 @@ function applySceneToggles(){
  if(starfield)starfield.visible=performanceSettings.stars;
  if(performanceSettings.stars)startStarTwinkle();else stopStarTwinkle();
  const glow=performanceSettings.glow;
- if(sunBackdropGlow)sunBackdropGlow.intensity=glow?18:0;
- if(moonBackdropGlow)moonBackdropGlow.intensity=glow?14:0;
- if(sunTurnLight)sunTurnLight.intensity=glow?2.8:1.5;
- if(moonTurnLight)moonTurnLight.intensity=glow?2.6:1.5;
+ updateTurnLighting(game?.turn()==="w");
  const sb=document.querySelector('#stars-toggle'),gb=document.querySelector('#glow-toggle');
  if(sb){sb.classList.toggle('selected',performanceSettings.stars);sb.setAttribute('aria-pressed',String(performanceSettings.stars))}
  if(gb){gb.classList.toggle('selected',performanceSettings.glow);gb.setAttribute('aria-pressed',String(performanceSettings.glow))}
