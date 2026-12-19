@@ -72,8 +72,8 @@ function buildPiece(type,color){
  const p=type[1];let g;
  const accent=makeMaterial(color==="w"?0xc58b3f:0x9da9e8,.55,.28);if(p==="p")g=pawn(mat);else if(p==="r")g=rook(mat);else if(p==="n")g=knight(mat,accent);else if(p==="b")g=bishop(mat,accent);else if(p==="q")g=queen(mat,accent);else g=king(mat,accent);
  g.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
- const ring=new THREE.Mesh(new THREE.TorusGeometry(.31,.018,8,40),makeMaterial(color==="w"?0xf5c66f:0xaeb9fa,.6,.25,color==="w"?0x9b5e1b:0x424a9b));
- ring.rotation.x=Math.PI/2;ring.position.y=.025;g.add(ring);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.31,.022,8,48),makeMaterial(color==="w"?0xf5c66f:0xaeb9fa,.6,.25,color==="w"?0x9b5e1b:0x424a9b));
+ ring.rotation.x=Math.PI/2;ring.position.y=.025;ring.userData.isSelectionRing=true;g.add(ring);
  piecePrototypeCache.set(cacheKey,g);
  return g.clone(true);
 }
@@ -189,18 +189,10 @@ function initScene(){
  // 🟩 TAP INPUT: detect a short pointer press/release as a board tap.
  // OrbitControls still receives the same events and handles camera drags.
  // 🟪 TIP: A movement threshold stops a camera orbit from accidentally selecting a square.
- let boardPress=null;
- renderer.domElement.addEventListener("pointerdown",event=>{
-  if(event.button!==0)return;
-  boardPress={id:event.pointerId,x:event.clientX,y:event.clientY};
- },true);
- renderer.domElement.addEventListener("pointerup",event=>{
-  if(!boardPress||boardPress.id!==event.pointerId)return;
-  const distance=Math.hypot(event.clientX-boardPress.x,event.clientY-boardPress.y);
-  boardPress=null;
-  if(distance<=12)onBoardPointer(event);
- },true);
- renderer.domElement.addEventListener("pointercancel",()=>{boardPress=null},true);
+ // 🟩 BOARD TAP: let the browser synthesize click after a completed tap.
+ // OrbitControls owns pointer drags for camera rotation; clicks select/move pieces.
+ // 🟪 TIP: This avoids pointer-capture differences between Android, iOS and desktop.
+ renderer.domElement.addEventListener("click",event=>onBoardPointer(event),true);
  renderer.domElement.addEventListener("dblclick",e=>{e.preventDefault();controls.reset()});
  controls.update();drawFrame();
 }
@@ -225,7 +217,8 @@ function renderPieces(){
     const materials=Array.isArray(object.material)?object.material:[object.material];
     const glowing=materials.map(material=>{
      const copy=material.clone();
-     if(copy.emissive){copy.emissive.setHex(glow);copy.emissiveIntensity=1.15}
+     if(copy.emissive){copy.emissive.setHex(glow);copy.emissiveIntensity=object.userData.isSelectionRing?2.8:1.15}
+     if(object.userData.isSelectionRing){copy.color.setHex(glow);copy.transparent=true;copy.opacity=1}
      selectedGlowMaterials.push(copy);
      return copy;
     });
