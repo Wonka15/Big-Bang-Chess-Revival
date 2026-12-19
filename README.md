@@ -2,6 +2,10 @@
 
 A community-built tribute to the spirit of classic Macintosh chess games, with a focus on a playable chess experience and a separate historical-preservation area.
 
+## 🎮 Play the browser game
+
+**[▶ Play Big Bang Chess Revival](https://wonka15.github.io/Big-Bang-Chess-Revival/)** — Open the live game in your web browser. No download or installation required.
+
 ## Project goals
 - Build a polished, browser-playable chess game with a warm retro-Mac personality.
 - Give the Sun and Moon sides distinct visual identities.
