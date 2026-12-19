@@ -1,6 +1,6 @@
 import init, { ChessEngine } from "../pkg/big_bang_chess_engine.js";
-import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js";
-import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/controls/OrbitControls.js";
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
 const host=document.querySelector("#scene");
 const ui={
@@ -12,7 +12,7 @@ const ui={
 let game,scene,camera,renderer,controls,raycaster,pointer;
 let boardGroup,pieceGroup,markerGroup,stars;
 let selected=null,targets=[],flipped=false,lastTap=0;
-let snapshots=[];
+
 const squareSize=1,boardY=.18;
 const pieceMeshes=new Map();
 const colors={sun:0xf4c56f,moon:0x9da9e9};
@@ -115,7 +115,7 @@ function initScene(){
  renderer.domElement.addEventListener("dblclick",e=>{e.preventDefault();controls.reset()});
  renderer.setAnimationLoop(()=>{controls.update();stars.rotation.y+=.00008;renderer.render(scene,camera)});
 }
-function clearGroup(group){while(group.children.length){const o=group.children.pop();if(o.geometry)o.geometry.dispose()}}
+function clearGroup(group){while(group.children.length){const o=group.children[0];group.remove(o);o.traverse?.(child=>{child.geometry?.dispose();if(Array.isArray(child.material))child.material.forEach(m=>m.dispose());else child.material?.dispose()})}}
 function renderPieces(){
  clearGroup(pieceGroup);pieceMeshes.clear();
  for(let rank=1;rank<=8;rank++)for(let file=0;file<8;file++){
@@ -154,7 +154,7 @@ function onBoardPointer(event){
  if(!square)return;
  const piece=game.piece_at(square),side=game.turn();
  if(selected&&targets.includes(square)){
-  snapshots.push(game.moveHistory().slice());const moving=game.piece_at(selected);
+  const moving=game.piece_at(selected);
   const promotion=moving==="wp"&&square[1]==="8"||moving==="bp"&&square[1]==="1"?"q":"";
   if(game.makeMove(selected,square,promotion)){selected=null;targets=[];render();return}
  }
@@ -162,9 +162,9 @@ function onBoardPointer(event){
  else{selected=null;targets=[];ui.hint.textContent="Select one of your pieces to see its legal moves."}
  renderMarkers();
 }
-function reset(){game.reset();snapshots=[];selected=null;targets=[];ui.hint.textContent="A new cosmic match. Sun moves first.";render()}
+function reset(){game.reset();selected=null;targets=[];ui.hint.textContent="A new cosmic match. Sun moves first.";render()}
 document.querySelector("#reset-game").addEventListener("click",reset);
-document.querySelector("#undo-move").addEventListener("click",()=>{ui.hint.textContent="Undo is not yet available in this first 3D build. Start a new game to reset.";});
+
 document.querySelector("#flip-board").addEventListener("click",()=>{flipped=!flipped;camera.position.set(8,10,11).multiplyScalar(flipped?-1:1);controls.target.set(0,.1,0);controls.update()});
 document.querySelector("#camera-home").addEventListener("click",()=>controls.reset());
 document.querySelector("#flip-view").addEventListener("click",()=>{camera.position.set(-camera.position.x,camera.position.y,-camera.position.z);controls.update()});
