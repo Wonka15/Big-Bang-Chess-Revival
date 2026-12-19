@@ -164,20 +164,48 @@ function initScene(){
  resizeScene=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);drawFrame()};
  new ResizeObserver(resizeScene).observe(host);resizeScene();
  controls.addEventListener("change",drawFrame);
- // 🟩 TAP INPUT: use the browser's click event for taps on both touchscreens and mice.
- // OrbitControls keeps pointer-drag gestures for rotating the camera.
- // 🟪 TIP: A tap produces one click; a drag rotates the scene without moving a piece.
- renderer.domElement.addEventListener("click",event=>onBoardPointer(event),true);
+ // 🟩 TAP INPUT: detect a short pointer press/release as a board tap.
+ // OrbitControls still receives the same events and handles camera drags.
+ // 🟪 TIP: A movement threshold stops a camera orbit from accidentally selecting a square.
+ let boardPress=null;
+ renderer.domElement.addEventListener("pointerdown",event=>{
+  if(event.button!==0)return;
+  boardPress={id:event.pointerId,x:event.clientX,y:event.clientY};
+ },true);
+ renderer.domElement.addEventListener("pointerup",event=>{
+  if(!boardPress||boardPress.id!==event.pointerId)return;
+  const distance=Math.hypot(event.clientX-boardPress.x,event.clientY-boardPress.y);
+  boardPress=null;
+  if(distance<=12)onBoardPointer(event);
+ },true);
+ renderer.domElement.addEventListener("pointercancel",()=>{boardPress=null},true);
  renderer.domElement.addEventListener("dblclick",e=>{e.preventDefault();controls.reset()});
  controls.update();drawFrame();
 }
 function clearGroup(group){while(group.children.length)group.remove(group.children[0]);}
 function clearMarkers(){while(markerGroup.children.length){const child=markerGroup.children[0];markerGroup.remove(child);child.geometry?.dispose();if(Array.isArray(child.material))child.material.forEach(m=>m.dispose());else child.material?.dispose()}}
+// 🟩 PIECE GLOW: each chess kind gets its own color when selected.
+// 🟪 TIP: We clone selected materials so the glow never leaks onto other pieces.
+const pieceGlowColors={p:0xffd36f,r:0x55e6bd,n:0xb69cff,b:0x7dbbff,q:0xff83d0,k:0xfff0b0};
 function renderPieces(){
  clearGroup(pieceGroup);
  for(let rank=1;rank<=8;rank++)for(let file=0;file<8;file++){
   const square=String.fromCharCode(97+file)+rank,piece=game.piece_at(square);if(!piece)continue;
   const model=buildPiece(piece,piece[0]),pos=coord(square);model.position.set(pos.x,boardY+.015,pos.z);
+  if(square===selected){
+   const glow=pieceGlowColors[piece[1]]||0xffd36f;
+   model.traverse(object=>{
+    if(!object.isMesh)return;
+    const materials=Array.isArray(object.material)?object.material:[object.material];
+    const glowing=materials.map(material=>{
+     const copy=material.clone();
+     if(copy.emissive){copy.emissive.setHex(glow);copy.emissiveIntensity=1.15}
+     return copy;
+    });
+    object.material=Array.isArray(object.material)?glowing:glowing[0];
+   });
+   model.scale.setScalar(1.055);
+  }
   model.userData={square,piece};pieceGroup.add(model);
  }
 }
