@@ -28,3 +28,22 @@ footer{display:flex;justify-content:space-between;color:#65718a;border-top:1px s
 .radio-link{display:inline-block;margin-top:8px;color:#e6c27e;font-size:9px;text-decoration:none}
 .radio-link:hover{text-decoration:underline}
 @media(max-width:850px){.settings-card,.radio-card{grid-column:1/-1}.settings-heading{font-size:11px}.setting-button{min-height:40px;font-size:9px}.radio-card audio{height:42px}}
+
+/* 🟩 COSMIC DIALOGS: choose a side before play and clearly announce the result. */
+/* 🟪 TIP: The same overlay works on phones, tablets and desktop screens. */
+.cosmic-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:rgba(4,7,18,.84);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.cosmic-overlay[hidden]{display:none}
+.cosmic-dialog{width:min(100%,460px);padding:clamp(24px,5vw,38px);border:1px solid #756044;border-radius:22px;background:radial-gradient(ellipse at 50% 0%,#29304a 0%,#111a2e 58%,#0b1020 100%);box-shadow:0 24px 90px #000b;text-align:center}
+.cosmic-dialog h2{margin:8px 0 10px;color:#fff0d0;font-family:Georgia,serif;font-size:clamp(27px,7vw,38px);letter-spacing:.02em}
+.cosmic-dialog>p:not(.eyebrow){margin:0 auto 22px;max-width:360px;color:#b9c3d8;font-size:13px;line-height:1.6}
+.side-choices{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.side-choice{display:flex;min-height:150px;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px 10px;border:1px solid #68543b;border-radius:15px;background:linear-gradient(160deg,#332b25,#171d2e);color:#ffe2a4;cursor:pointer}
+.side-choice>span{font-size:35px;line-height:1}
+.side-choice strong{font-size:14px}
+.side-choice small{color:#c4c9d7;font-size:10px;line-height:1.4}
+.side-choice:hover,.side-choice:focus-visible{outline:2px solid #e8c47f;outline-offset:3px;transform:translateY(-2px)}
+.moon-choice{border-color:#58658e;background:linear-gradient(160deg,#242b4b,#141a2b);color:#d9dcff}
+.result-dialog h2{color:#ffe0a0;font-size:clamp(34px,9vw,48px)}
+.result-button{min-height:44px;padding:11px 22px;border:1px solid #d6ad69;border-radius:10px;background:#443622;color:#ffe3aa;font-weight:700;cursor:pointer}
+.result-button:hover,.result-button:focus-visible{outline:2px solid #ffe3aa;outline-offset:3px}
+@media(max-width:420px){.side-choices{grid-template-columns:1fr}.side-choice{min-height:112px}}
