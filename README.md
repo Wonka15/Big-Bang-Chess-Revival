@@ -1,154 +1,188 @@
 # Big Bang Chess Revival
 
-A community-built tribute to the spirit of classic Macintosh chess games, with a focus on a playable chess experience and a separate historical-preservation area.
+A community-built, retro-Mac-inspired chess game where the Sun and Moon bring a little cosmic personality to the board.
 
-## 🎮 Play the browser game
+<p align="center">
+  <strong><a href="https://wonka15.github.io/Big-Bang-Chess-Revival/">▶ Play the live browser game</a></strong>
+  &nbsp;·&nbsp;
+  <a href="docs/BEGINNER_GUIDE.md">Beginner guide</a>
+  &nbsp;·&nbsp;
+  <a href="docs/MULTI_AGENT_DEVELOPMENT.md">AI agent guide</a>
+</p>
 
-**[▶ Play Big Bang Chess Revival](https://wonka15.github.io/Big-Bang-Chess-Revival/)** — Open the live game in your web browser. No download or installation required.
+<p align="center">
+  <a href="https://github.com/Wonka15/Big-Bang-Chess-Revival/actions/workflows/deploy-pages.yml"><img src="https://github.com/Wonka15/Big-Bang-Chess-Revival/actions/workflows/deploy-pages.yml/badge.svg" alt="GitHub Pages deployment"></a>
+  <a href="https://github.com/Wonka15/Big-Bang-Chess-Revival/actions/workflows/build-macos.yml"><img src="https://github.com/Wonka15/Big-Bang-Chess-Revival/actions/workflows/build-macos.yml/badge.svg" alt="macOS build"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
+</p>
 
-## Project goals
-- Build a polished, browser-playable chess game with a warm retro-Mac personality.
-- Give the Sun and Moon sides distinct visual identities.
-- Use Rust for the chess rules engine, compiled to WebAssembly for the browser.
-- Explore Anthropic Rattle as a separate formal-verification research track.
-- Document the original game's history and preservation research separately from the new implementation.
-- Use original code and newly created artwork/audio. Do not redistribute original commercial game files or assets without permission.
+---
 
-## Engine architecture
+## About the project
 
-The project now has three distinct layers:
+Big Bang Chess Revival is an independent re-creation inspired by the atmosphere of classic Macintosh chess games. It combines a playable chess experience with a 3D celestial presentation, a Rust-powered rules engine, and a separate historical-preservation research area.
 
-- **Rust engine** — `engine/` owns the board state, legal move generation, move application, check, checkmate, and stalemate detection. It uses the Rust `chess` crate.
-- **WebAssembly bridge** — `wasm-bindgen` exposes the Rust engine to the browser. GitHub Actions builds the WebAssembly package into `pkg/` before deploying Pages.
-- **JavaScript interface** — `src/app.js` renders the Sun-vs-Moon board and sends player moves to the Rust engine. JavaScript no longer decides whether a move is legal.
+The project is built with original code and newly created assets. It is not an official Freeverse product and does not include the original commercial game's files.
 
-### Build locally
+## Features
 
-You need Rust and wasm-pack:
+- **Play as Sun or Moon** — choose your side before starting a match; the built-in computer opponent takes the other side.
+- **Real chess rules** — the Rust engine validates legal moves and reports check, checkmate, and stalemate.
+- **A living celestial board** — 3D pieces, starfield, celestial glow, and side-aware lighting.
+- **Sun and Moon personalities** — contextual status messages and changing reactions as the match develops.
+- **Advantage-responsive effects** — Sun's celebration grows with its material lead; a trailing Moon can darken into an eclipse as rain intensifies.
+- **Comfortable camera choices** — Celestial Slide, Gentle Arc, and Fixed Camera options.
+- **Performance controls** — Eco, Balanced, and Quality presets, plus separate starfield and glow toggles.
+- **Radio panel** — optional classical and jazz streams, with an external bossa nova station link.
+- **Mobile-minded controls** — touch input and responsive layout, alongside desktop mouse and keyboard interaction.
+- **Optional creative tools** — a Blender source generator for editable low-poly pieces and a beginner-friendly Python workshop.
+
+Features that use external streams or the Three.js CDN require an internet connection.
+
+## Play in a browser
+
+Open the [live game](https://wonka15.github.io/Big-Bang-Chess-Revival/). No installation is needed.
+
+For local development, the browser needs the generated Rust/WebAssembly package. Install Rust, the WebAssembly target, and wasm-pack:
 
 ```sh
+rustup toolchain install stable
 rustup target add wasm32-unknown-unknown
-cargo install wasm-pack
-cd engine
-wasm-pack build --target web --out-dir ../pkg --release
+cargo install wasm-pack --locked
 ```
 
-Then serve the repository root with a local web server (ES modules and WebAssembly should not be opened directly through a `file://` URL). For example:
+Build the chess engine from the repository root:
+
+```sh
+cd engine
+wasm-pack build --target web --out-dir ../pkg --release
+cd ..
+```
+
+Serve the repository root over HTTP (do not open `index.html` directly with a `file://` URL):
 
 ```sh
 python3 -m http.server 8000
 ```
 
-Open `http://localhost:8000`.
+Then visit [http://localhost:8000](http://localhost:8000).
 
-### Current engine scope
+The page loads Three.js from jsDelivr, so the first launch requires an internet connection.
 
-The Rust engine enforces legal chess moves and handles check, checkmate, and stalemate. Sun (White) can play against the built-in Moon (Black) computer opponent, which replies automatically with a lightweight material-search strategy. The move journal currently displays coordinate notation, and pawn promotion defaults to a queen. Draw claims, repetition tracking, the 50-move rule, and a promotion chooser are follow-up work.
+## Build and test
+
+Run the Rust engine tests:
+
+```sh
+cargo test --manifest-path engine/Cargo.toml
+```
+
+Check the browser JavaScript syntax:
+
+```sh
+node --check src/app.js
+```
+
+Build the browser's WebAssembly engine:
+
+```sh
+cd engine
+wasm-pack build --target web --out-dir ../pkg --release
+```
+
+The GitHub Pages workflow runs the JavaScript syntax check, Rust tests, WebAssembly build, and deployment steps on pushes to `main`. See [Deploy site to GitHub Pages](.github/workflows/deploy-pages.yml).
 
 ## Native macOS app
 
-The project includes a Tauri 2 desktop-app shell in `src-tauri/`. It packages the same interface and Rust/WebAssembly chess engine as a native macOS application.
+The project includes a Tauri 2 desktop wrapper. GitHub Actions is configured to build separate disk images for:
 
-### Downloadable Mac installers
+| Mac architecture | Rust target |
+| --- | --- |
+| Intel | `x86_64-apple-darwin` |
+| Apple Silicon | `aarch64-apple-darwin` |
 
-The release workflow builds two separate disk images:
-
-- **Intel Mac:** `x86_64-apple-darwin`
-- **Apple Silicon Mac:** `aarch64-apple-darwin`
-
-To create a public release with both DMGs, push a version tag such as:
+To publish a versioned release, push a version tag:
 
 ```sh
 git tag v0.1.0
 git push origin v0.1.0
 ```
 
-GitHub Actions builds each architecture on a matching macOS runner, then attaches both DMG files to the GitHub Release. The workflow can also be run manually from the Actions tab to test builds; manual runs upload temporary workflow artifacts rather than publishing a release.
+The macOS workflow builds both architectures and attaches the DMGs to the GitHub Release. A manual workflow run uploads temporary build artifacts instead of publishing a release.
 
-The initial builds are unsigned and not notarized. macOS may warn when opening them. A Developer ID certificate and Apple notarization credentials are required for a smoother Gatekeeper experience. See [the desktop build notes](src-tauri/README.md).
+**Release caveat:** the current workflow produces unsigned, non-notarized builds. macOS may show a Gatekeeper warning. See [the desktop build notes](src-tauri/README.md) before building or distributing the app.
 
-## Plug-and-play Python tools
+## Optional Python workshop
 
-Python is an optional helper toolkit for chess-game analysis, PGN handling, testing, and research. It does not replace the Rust engine and is not required to play the game or run the Mac app.
+Python is not needed to play the game. The optional tools provide PGN examples, quick chess-rule checks, and a small graphical workshop.
 
-For the beginner-friendly macOS setup, open the `python/` folder and double-click `setup.command` once. After setup finishes, double-click `demo.command` to run a sample PGN legality check. The setup creates a local `.venv` and installs the packages listed in `python/requirements.txt`; it does not modify your system Python. See [the Python quick-start guide](python/README.md).
+On macOS:
 
-## Rattle verification research
+1. Open the `python/` folder in Finder.
+2. Double-click `setup.command` once.
+3. Double-click `launch.command` to open the graphical workshop, or `demo.command` for the terminal example.
 
-See [verification/rattle/README.md](verification/rattle/README.md). Rattle is being investigated for small rule invariants and formal contracts, not shipped as part of the browser engine.
+The setup creates a local `.venv`; it does not replace or modify your system Python. Details are in [python/README.md](python/README.md).
 
-Important limitation: Anthropic's Rattle research preview currently targets x86-64 Linux, has an incomplete standard library, and is not security audited. It does not currently target WebAssembly. The initial Rattle Rust-dialect coordinate example is a starter experiment, **not a completed formal proof**. We will not claim that the deployed Rust/WASM engine is verified by Rattle.
+## Project architecture
 
-## Historical background: Big Bang Chess
+| Area | Responsibility |
+| --- | --- |
+| `index.html` | Browser page structure and interface elements |
+| `src/app.js` | Three.js scene, input handling, UI, and game presentation |
+| `src/styles.css` | Visual styling and responsive layout |
+| `engine/` | Rust chess rules and game state |
+| `pkg/` | Generated WebAssembly package; rebuild it, do not edit it by hand |
+| `src-tauri/` | Tauri 2 desktop application wrapper |
+| `python/` | Optional PGN, analysis, and learning tools |
+| `blender/` | Editable low-poly chess-piece generator |
+| `verification/rattle/` | Experimental formal-verification research |
+| `docs/` | Developer, agent, and preservation documentation |
+| `archive/` | Preservation notes and provenance guidance |
 
-The original **Big Bang Chess** was released by Freeverse as a standalone Mac game in 2004. Contemporary Mac gaming coverage described the initial release as free to download. Historical chess-software references also list an early **version 1.21** separately from the later commercial product.
+### How the game works
 
-The game’s history appears to have developed in stages:
+1. HTML provides the page and interface.
+2. CSS styles the game and adapts the layout.
+3. JavaScript and Three.js render the board, pieces, lighting, camera, and controls.
+4. JavaScript sends move requests to the Rust engine.
+5. Rust checks the chess rules and returns the updated position through WebAssembly.
 
-- **May 2004:** Contemporary coverage announced Big Bang Chess as a free Mac download.
-- **Later in 2004:** Freeverse released the expanded **Big Bang Board Games** collection as a commercial product. Historical listings put its price at approximately **$24.95**.
-- **Later versions:** Big Bang Chess was also offered as part of the commercial Big Bang Board Games product, with expanded features compared with the original standalone release.
-- **Current availability:** The original product is no longer readily sold through its former commercial channels. That does not, by itself, mean the software has entered the public domain.
+**Rust is the source of truth for chess legality.** The browser interface should not implement a second, competing chess-rules engine.
 
-### Was the original game freeware?
+## Current scope and known limitations
 
-The available historical evidence supports describing the early standalone Big Bang Chess release (including references to version 1.21) as **freeware at the time it was offered**. This is distinct from the later Big Bang Board Games collection, which was sold commercially.
+This is an active community project, not a finished commercial chess platform.
 
-However, **freeware does not automatically mean open source, public domain, or freely redistributable**. We have not yet located and verified the original 1.x license/read-me text or an explicit permission from the rights holder allowing mirrors, redistribution, modification, or inclusion of the original application in this repository.
+- Pawn promotion currently defaults to a queen; there is no promotion chooser yet.
+- Draw claims, repetition tracking, and the 50-move rule remain future engine work.
+- Online multiplayer and undo are not currently implemented.
+- The Blender generator creates editable `.blend` and GLB source assets, but the browser still renders its own procedural Three.js pieces. The generated GLB is not yet integrated into the game.
+- Rattle is an experimental research track, not part of the production browser engine and not a completed proof of the deployed Rust/WASM code.
+- Responsive and performance-oriented code is included, but performance has not been benchmarked on every supported phone, tablet, or Mac.
 
-A copyright notice or restrictive license found in the later Big Bang Board Games manual is relevant to that later product, but should not automatically be treated as proof of the exact terms that applied to the original standalone 1.x release. The original release's own documentation still needs to be located and examined.
+## Documentation
 
-### Preservation status and handling policy
+- [Beginner Developer Guide](docs/BEGINNER_GUIDE.md) — project architecture, language roles, and the green/blue/purple comment convention.
+- [Multi-Agent Development Guide](docs/MULTI_AGENT_DEVELOPMENT.md) — how authorized coding agents and LLMs can work with the repository.
+- [Python Workshop](python/README.md) — setup and optional tools.
+- [Blender Workshop](blender/README.md) — generate and edit the low-poly piece collection.
+- [macOS Desktop Build Notes](src-tauri/README.md) — local Tauri build instructions.
+- [Rattle Research Notes](verification/rattle/README.md) — experimental verification scope and limitations.
+- [Preservation Notes](docs/preservation-notes.md) — historical research and handling policy.
 
-Until the original 1.x terms are verified:
+## Contributing
 
-1. Record the historical release information and identify the exact version being discussed.
-2. If an authentic installer is located, preserve its provenance and record its filename, file size, and cryptographic checksum (such as SHA-256).
-3. Inspect the original installer’s bundled Read Me, license, and credits before making any redistribution decision.
-4. Do not upload or redistribute the original application, installer, artwork, music, or other proprietary assets in this repository without clear permission.
-5. Keep preservation research separate from the new implementation.
-6. Treat “abandonware” as an informal availability description, not a legal license or permission to redistribute.
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. AI coding agents should also read [AGENTS.md](AGENTS.md).
 
-**Working conclusion:** Big Bang Chess had a genuine freeware release, but the right to redistribute that release has not been established. This project documents the distinction and aims to recreate the experience using independently written code and newly created assets.
+The project prioritizes understandable code, small reviewable changes, tests for behavior changes, and pull requests against `main`.
 
-## Beginner-friendly code guide
+## Historical preservation and licensing
 
-New developers can start with the [Beginner Developer Guide](docs/BEGINNER_GUIDE.md). Source comments use a simple color-marker convention: green for starting points, blue for reusable building blocks, and purple for beginner tips. Your editor still provides normal syntax highlighting.
+The original Big Bang Chess was a Freeverse-era Macintosh game. Historical notes in this repository distinguish the early freeware release from later commercial products. Freeware status does not automatically grant permission to redistribute original binaries, artwork, music, or other assets.
 
-## Project map
-- `index.html` — game interface
-- `src/styles.css` — visual design
-- `src/app.js` — optimized 3D board rendering and browser interaction
-- `blender/` — editable Blender source generator for the low-poly Sun/Moon chess-piece set
-- `engine/` — Rust chess engine and WebAssembly bindings
-- `verification/rattle/` — Rattle verification experiment
-- `python/` — optional plug-and-play Python tools and one-click macOS launchers
-- `docs/` — research and preservation notes
-- `archive/` — notes about lawful preservation of original materials
-- `pkg/` — generated WebAssembly package (created during deployment)
+This repository's MIT license applies to the original project code and materials covered by that license; it does not grant rights to third-party content or the original commercial game's assets. See [LICENSE](LICENSE), [preservation notes](docs/preservation-notes.md), and [the archive guidance](archive/README.md).
 
-## Status
-The browser now delegates chess rules to a Rust/WebAssembly engine. The Rattle track is an early verification experiment; its contracts and proofs still need to be developed and checked on the supported Linux toolchain.
+## License
 
-
-## 3D cosmic chess experience
-
-The browser and Tauri desktop shell share the same Three.js 3D scene in `src/app.js`. The board uses procedural 3D chess-piece geometry, Sun/Moon materials and lighting, a starfield, touch-friendly ray picking, and orbit/zoom camera controls. The Rust/WebAssembly chess engine remains responsible for legal move generation and game status.
-
-- Browser and desktop use the same `index.html`, `src/styles.css`, and `src/app.js`.
-- Three.js is currently loaded from jsDelivr through the browser import map, so the first 3D launch requires an internet connection. A future packaging pass can vendor Three.js locally for offline play.
-- Pawn promotion currently defaults to a queen.
-- Both celestial spotlights remain active at once: warm Sun light falls over White's side and cool Moon light over Black's side.
-- The browser includes Eco, Balanced, and Quality render presets, plus independent Starfield and Celestial Glow toggles. Settings are remembered locally when browser storage is available.
-- A built-in live Radio Classique player streams classical music. The station's live playlist changes over time; it is not a Debussy-only channel. Use the station link in the game to see its current playlist.
-- Online multiplayer, undo, and move-piece animation remain follow-up work.
-- The current GitHub Pages and macOS workflows build the same frontend for the browser and Tauri app. A successful workflow run and physical device testing are still required before calling the release verified.
-
-
-## Blender low-poly piece workshop
-
-The `blender/` folder contains an editable source generator for all six chess silhouettes in both Sun and Moon materials. Run `blender/generate_pieces.py` in Blender 3.6 LTS or newer to create a native `.blend` project and a GLB export. The scene presents the 12 separately named mesh objects in a gallery; each piece is flat-shaded, deliberately low-poly, and built around a base-centered origin. See [the Blender workshop guide](blender/README.md).
-
-The browser renderer has also been tuned for broader hardware support: chessboard squares are instanced, piece geometry/materials are cached and reused, mobile devices use a reduced pixel ratio, realtime shadows are disabled, and the scene renders on demand rather than running an idle animation loop. These are performance-oriented defaults, not a claim of measured FPS on every device.
-
-**Asset integration status:** the Blender generator and GLB export workflow are committed, but the browser still uses its own procedural Three.js meshes. The generated GLB has not yet been reviewed in Blender or wired into the hosted app. This keeps the current playable build independent of an unverified export.
+The project code is distributed under the [MIT License](LICENSE), subject to the third-party content and original-game asset caveats above.
