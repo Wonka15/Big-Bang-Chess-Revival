@@ -197,6 +197,11 @@ def main():
     for faction, body, accent in (("SUN",SUN,ACCENT_SUN),("MOON",MOON,ACCENT_MOON)):
         for kind in ("KING","QUEEN","ROOK","BISHOP","KNIGHT","PAWN"):
             objects.append(build_piece(kind, faction, body, accent))
+    # Arrange the source objects in a compact gallery so every silhouette is visible.
+    # Each mesh keeps its own base-centered origin; only the object transform is offset.
+    for index, obj in enumerate(objects):
+        obj.location.x = (index % 6 - 2.5) * 2.25
+        obj.location.y = (index // 6 - 0.5) * 2.5
     add_collection()
     # Helpful scene metadata for Blender artists and downstream exporters.
     scene = bpy.context.scene
