@@ -14,7 +14,7 @@ let boardGroup,pieceGroup,markerGroup,stars;
 let selected=null,targets=[],flipped=false,lastTap=0;
 
 const squareSize=1,boardY=.18;
-const pieceMeshes=new Map();
+const pieceMeshes=new Map();\nconst piecePrototypeCache=new Map();\nlet boardMaterials;\nfunction drawFrame(){if(renderer&&scene&&camera)renderer.render(scene,camera)}
 const colors={sun:0xf4c56f,moon:0x9da9e9};
 const pieceNames={k:"King",q:"Queen",r:"Rook",b:"Bishop",n:"Knight",p:"Pawn"};
 
@@ -66,7 +66,7 @@ function buildPiece(type,color){
  const mat=makeMaterial(color=== "w"?0xf2e7ce:0x424c72,color==="w"?.45:.65,color==="w"?.26:.3,color==="w"?0x47301a:0x151a3b);
  const p=type[1];let g;
  if(p==="p")g=pawn(mat);else if(p==="r")g=rook(mat);else if(p==="n")g=knight(mat);else if(p==="b")g=bishop(mat);else if(p==="q")g=queen(mat);else g=king(mat);
- g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+ g.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
  const ring=new THREE.Mesh(new THREE.TorusGeometry(.31,.018,8,40),makeMaterial(color==="w"?0xf5c66f:0xaeb9fa,.6,.25,color==="w"?0x9b5e1b:0x424a9b));
  ring.rotation.x=Math.PI/2;ring.position.y=.025;g.add(ring);
  return g;
@@ -105,7 +105,7 @@ function initScene(){
  host.innerHTML="";host.append(renderer.domElement);
  controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.075;controls.minDistance=7;controls.maxDistance=19;controls.maxPolarAngle=Math.PI*.48;controls.target.set(0,.1,0);controls.enablePan=false;
  scene.add(new THREE.HemisphereLight(0xc8d5ff,0x242033,2.1));
- const key=new THREE.DirectionalLight(0xffe0b1,3.1);key.position.set(-5,10,7);key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.camera.left=-7;key.shadow.camera.right=7;key.shadow.camera.top=7;key.shadow.camera.bottom=-7;scene.add(key);
+ const key=new THREE.DirectionalLight(0xffe0b1,2.4);key.position.set(-5,10,7);scene.add(key);
  const fill=new THREE.DirectionalLight(0x8799ff,2.3);fill.position.set(7,6,-6);scene.add(fill);
  makeStars();makeBackdrop();makeBoard();pieceGroup=new THREE.Group();scene.add(pieceGroup);markerGroup=new THREE.Group();scene.add(markerGroup);
  raycaster=new THREE.Raycaster();pointer=new THREE.Vector2();
@@ -113,9 +113,9 @@ function initScene(){
  new ResizeObserver(resize).observe(host);resize();
  renderer.domElement.addEventListener("pointerup",onBoardPointer);
  renderer.domElement.addEventListener("dblclick",e=>{e.preventDefault();controls.reset()});
- renderer.setAnimationLoop(()=>{controls.update();stars.rotation.y+=.00008;renderer.render(scene,camera)});
+ controls.update();drawFrame();
 }
-function clearGroup(group){while(group.children.length){const o=group.children[0];group.remove(o);o.traverse?.(child=>{child.geometry?.dispose();if(Array.isArray(child.material))child.material.forEach(m=>m.dispose());else child.material?.dispose()})}}
+function clearGroup(group){while(group.children.length)group.remove(group.children[0]);}
 function renderPieces(){
  clearGroup(pieceGroup);pieceMeshes.clear();
  for(let rank=1;rank<=8;rank++)for(let file=0;file<8;file++){
@@ -143,7 +143,7 @@ function renderUI(){
  ui.moves.scrollTop=ui.moves.scrollHeight;
  if(status!=="ongoing")ui.hint.textContent=status==="checkmate"?"Checkmate. The "+(white?"Moon":"Sun")+" wins. Start a new game to play again.":"Stalemate. The game is a draw.";
 }
-function render(){renderPieces();renderMarkers();renderUI()}
+function render(){renderPieces();renderMarkers();renderUI();drawFrame()}
 function onBoardPointer(event){
  if(event.button!==undefined&&event.button!==0)return;
  const rect=renderer.domElement.getBoundingClientRect();pointer.x=((event.clientX-rect.left)/rect.width)*2-1;pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;
@@ -166,7 +166,7 @@ function reset(){game.reset();selected=null;targets=[];ui.hint.textContent="A ne
 document.querySelector("#reset-game").addEventListener("click",reset);
 
 document.querySelector("#flip-board").addEventListener("click",()=>{flipped=!flipped;camera.position.set(8,10,11).multiplyScalar(flipped?-1:1);controls.target.set(0,.1,0);controls.update()});
-document.querySelector("#camera-home").addEventListener("click",()=>controls.reset());
+document.querySelector("#camera-home").addEventListener("click",()=>controls.reset();drawFrame());
 document.querySelector("#flip-view").addEventListener("click",()=>{camera.position.set(-camera.position.x,camera.position.y,-camera.position.z);controls.update()});
 async function start(){
  await init();game=new ChessEngine();initScene();render();
