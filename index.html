@@ -35,6 +35,15 @@
         <div class="journal"><div class="journal-head"><strong>Move journal</strong><span>✧</span></div><ol id="move-list"><li class="empty">The first move is yours.</li></ol></div>
         <div class="panel-actions"><span class="engine-note"><span></span> LEGAL MOVE ENGINE</span><button id="flip-board" class="quiet-button">Flip board</button></div>
         <p id="hint" class="hint">Tap a piece, then tap a glowing destination. Drag the board to explore the scene.</p>
+        <section class="settings-card camera-card" aria-label="Camera movement settings">
+          <div class="settings-heading"><strong>Camera movement</strong><span>LIVE</span></div>
+          <div class="performance-options" role="group" aria-label="Turn camera style">
+            <button class="setting-button" data-camera-style="slide" aria-pressed="true">Slide</button>
+            <button class="setting-button" data-camera-style="arc" aria-pressed="false">Gentle arc</button>
+            <button class="setting-button" data-camera-style="fixed" aria-pressed="false">Fixed</button>
+          </div>
+          <p class="settings-note">Choose how the view changes when Moon takes a turn. You can switch styles anytime.</p>
+        </section>
         <section class="settings-card" aria-label="Graphics performance settings">
           <div class="settings-heading"><strong>Graphics performance</strong><span>LIVE</span></div>
           <div class="performance-options" role="group" aria-label="Performance preset">
