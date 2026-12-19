@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">Big Bang Chess Revival</title>
+  <desc id="desc">A chess knight between a golden sun and a silver-blue moon.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#17213a"/><stop offset="1" stop-color="#070b18"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff0b8"/><stop offset=".55" stop-color="#f4bd64"/><stop offset="1" stop-color="#b66c2c"/></linearGradient>
+    <linearGradient id="moon" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e2eaff"/><stop offset=".55" stop-color="#9ba9df"/><stop offset="1" stop-color="#58618f"/></linearGradient>
+    <linearGradient id="knight" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#f4c46e"/><stop offset=".48" stop-color="#d6d9e7"/><stop offset="1" stop-color="#8296d4"/></linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect x="7" y="7" width="242" height="242" rx="54" fill="url(#bg)" stroke="#aebbe2" stroke-opacity=".22" stroke-width="2"/>
+  <circle cx="68" cy="86" r="27" fill="url(#gold)" filter="url(#glow)"/>
+  <path d="M178 59a29 29 0 1 0 27 46 25 25 0 0 1-27-46Z" fill="url(#moon)" filter="url(#glow)"/>
+  <path d="M28 150Q128 215 228 150" fill="none" stroke="#a9b8e7" stroke-opacity=".65" stroke-width="3"/>
+  <path d="M128 34v12M122 40h12M45 125v8M41 129h8M209 127v8M205 131h8" stroke="#f5e6b9" stroke-width="2" stroke-linecap="round"/>
+  <path d="M85 195 96 172 91 150 101 132 99 108 113 88 130 67 154 79 169 105 158 123 143 133 154 150 168 167 174 193Z" fill="url(#knight)" stroke="#f2f3ff" stroke-opacity=".8" stroke-width="3" stroke-linejoin="round"/>
+  <path d="m111 111 19-29 18 9-9 20-15 8Z" fill="#1b2945" opacity=".9"/>
+  <path d="m116 111 12 1 8 8-18 2Z" fill="#f9dfaa"/>
+  <circle cx="135" cy="105" r="3.5" fill="#11182b"/>
+  <path d="M98 171q28 13 60 0M87 199h90" fill="none" stroke="#f7d28b" stroke-width="4" stroke-linecap="round"/>
+  <path d="M101 207h54" stroke="#d6e0ff" stroke-opacity=".65" stroke-width="2" stroke-linecap="round"/>
+</svg>
