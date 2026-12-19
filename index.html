@@ -35,6 +35,29 @@
         <div class="journal"><div class="journal-head"><strong>Move journal</strong><span>✧</span></div><ol id="move-list"><li class="empty">The first move is yours.</li></ol></div>
         <div class="panel-actions"><span class="engine-note"><span></span> LEGAL MOVE ENGINE</span><button id="flip-board" class="quiet-button">Flip board</button></div>
         <p id="hint" class="hint">Tap a piece, then tap a glowing destination. Drag the board to explore the scene.</p>
+        <section class="settings-card" aria-label="Graphics performance settings">
+          <div class="settings-heading"><strong>Graphics performance</strong><span>LIVE</span></div>
+          <div class="performance-options" role="group" aria-label="Performance preset">
+            <button class="setting-button" data-performance="eco" aria-pressed="false">Eco</button>
+            <button class="setting-button selected" data-performance="balanced" aria-pressed="true">Balanced</button>
+            <button class="setting-button" data-performance="quality" aria-pressed="false">Quality</button>
+          </div>
+          <div class="toggle-options">
+            <button id="stars-toggle" class="setting-button selected" aria-pressed="true">✦ Starfield</button>
+            <button id="glow-toggle" class="setting-button selected" aria-pressed="true">☼ Celestial glow</button>
+          </div>
+          <p class="settings-note">Eco lowers render resolution. Quality raises detail. Turn off effects separately if your phone gets warm.</p>
+        </section>
+        <section class="radio-card" aria-label="Classical radio">
+          <div class="settings-heading"><strong>☾ Cosmic radio</strong><span>LIVE</span></div>
+          <p class="radio-subtitle">Classical music for the match</p>
+          <div class="radio-stations" role="group" aria-label="Radio station">
+            <button class="setting-button selected" data-station="Radio Classique" data-stream="https://radioclassique.ice.infomaniak.ch/radioclassique-high.mp3" aria-pressed="true">Radio Classique</button>
+          </div>
+          <audio id="classical-radio" controls preload="none" src="https://radioclassique.ice.infomaniak.ch/radioclassique-high.mp3">Your browser does not support audio playback.</audio>
+          <p id="radio-status" class="settings-note">Tap Play to listen. Live playlist varies; Debussy is part of the station's classical rotation.</p>
+          <a class="radio-link" href="https://www.radioclassique.fr/direct-radio/" target="_blank" rel="noopener">Open station &amp; current playlist ↗</a>
+        </section>
         <p class="engine-note"><span></span> RUST CHESS ENGINE · LEGAL MOVES</p>
       </aside>
     </section>
