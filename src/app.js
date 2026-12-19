@@ -85,9 +85,9 @@ function makeBoard(){
  const light=makeMaterial(0xc9bda6,.18,.45),dark=makeMaterial(0x454c70,.32,.38);
  const tileGeometry=new THREE.BoxGeometry(.995,.07,.995);
  for(const [material,parity] of [[light,0],[dark,1]]){
-  const tiles=new THREE.InstancedMesh(tileGeometry,material,32),dummy=new THREE.Object3D();let index=0;
-  for(let r=0;r<8;r++)for(let f=0;f<8;f++){if((r+f)%2!==parity)continue;dummy.position.set(f-3.5,boardY,3.5-r);dummy.updateMatrix();tiles.setMatrixAt(index++,dummy.matrix)}
-  tiles.instanceMatrix.needsUpdate=true;boardGroup.add(tiles);
+  const tiles=new THREE.InstancedMesh(tileGeometry,material,32),dummy=new THREE.Object3D(),squares=[];let index=0;
+  for(let r=0;r<8;r++)for(let f=0;f<8;f++){if((r+f)%2!==parity)continue;dummy.position.set(f-3.5,boardY,3.5-r);dummy.updateMatrix();tiles.setMatrixAt(index++,dummy.matrix);squares.push(String.fromCharCode(97+f)+(8-r))}
+  tiles.userData.squares=squares;tiles.instanceMatrix.needsUpdate=true;boardGroup.add(tiles);
  }
  const rim=new THREE.Mesh(new THREE.BoxGeometry(8.65,.06,8.65),makeMaterial(0x8d6a4b,.8,.25));rim.position.y=-.22;boardGroup.add(rim);
 }
@@ -160,7 +160,7 @@ function onBoardPointer(event){
  raycaster.setFromCamera(pointer,camera);
  const hits=raycaster.intersectObjects([...pieceGroup.children,...boardGroup.children],true);
  let square=null;
- for(const hit of hits){let o=hit.object;while(o&&o!==scene&&!o.userData.square)o=o.parent;if(o?.userData.square){square=o.userData.square;break}}
+ for(const hit of hits){if(hit.instanceId!==undefined&&hit.object.userData.squares){square=hit.object.userData.squares[hit.instanceId];break}let o=hit.object;while(o&&o!==scene&&!o.userData.square)o=o.parent;if(o?.userData.square){square=o.userData.square;break}}
  if(!square)return;
  const piece=game.piece_at(square),side=game.turn();
  if(selected&&targets.includes(square)){
