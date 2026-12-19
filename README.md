@@ -110,7 +110,8 @@ Until the original 1.x terms are verified:
 ## Project map
 - `index.html` — game interface
 - `src/styles.css` — visual design
-- `src/app.js` — board rendering and browser interaction
+- `src/app.js` — optimized 3D board rendering and browser interaction
+- `blender/` — editable Blender source generator for the low-poly Sun/Moon chess-piece set
 - `engine/` — Rust chess engine and WebAssembly bindings
 - `verification/rattle/` — Rattle verification experiment
 - `python/` — optional plug-and-play Python tools and one-click macOS launchers
@@ -131,3 +132,12 @@ The browser and Tauri desktop shell share the same Three.js 3D scene in `src/app
 - Pawn promotion currently defaults to a queen.
 - Undo, computer opponent, online multiplayer, and move-piece animation are not part of this first 3D pass.
 - The current GitHub Pages and macOS workflows build the same frontend for the browser and Tauri app. A successful workflow run and physical device testing are still required before calling the release verified.
+
+
+## Blender low-poly piece workshop
+
+The `blender/` folder contains an editable source generator for all six chess silhouettes in both Sun and Moon materials. Run `blender/generate_pieces.py` in Blender 3.6 LTS or newer to create a native `.blend` project and a GLB export. The scene presents the 12 separately named mesh objects in a gallery; each piece is flat-shaded, deliberately low-poly, and built around a base-centered origin. See [the Blender workshop guide](blender/README.md).
+
+The browser renderer has also been tuned for broader hardware support: chessboard squares are instanced, piece geometry/materials are cached and reused, mobile devices use a reduced pixel ratio, realtime shadows are disabled, and the scene renders on demand rather than running an idle animation loop. These are performance-oriented defaults, not a claim of measured FPS on every device.
+
+**Asset integration status:** the Blender generator and GLB export workflow are committed, but the browser still uses its own procedural Three.js meshes. The generated GLB has not yet been reviewed in Blender or wired into the hosted app. This keeps the current playable build independent of an unverified export.
