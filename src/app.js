@@ -176,7 +176,7 @@ function onBoardPointer(event){
 function reset(){game.reset();selected=null;targets=[];ui.hint.textContent="A new cosmic match. Sun moves first.";render()}
 document.querySelector("#reset-game").addEventListener("click",reset);
 
-document.querySelector("#flip-board").addEventListener("click",()=>{flipped=!flipped;camera.position.set(8,10,11).multiplyScalar(flipped?-1:1);controls.target.set(0,.1,0);controls.update();drawFrame()});
+document.querySelector("#flip-board").addEventListener("click",()=>{flipped=!flipped;camera.position.set(flipped?-8:8,10,flipped?-11:11);controls.target.set(0,.1,0);controls.update();drawFrame()});
 document.querySelector("#camera-home").addEventListener("click",()=>{controls.reset();drawFrame()});
 document.querySelector("#flip-view").addEventListener("click",()=>{camera.position.set(-camera.position.x,camera.position.y,-camera.position.z);controls.update();drawFrame()});
 async function start(){
