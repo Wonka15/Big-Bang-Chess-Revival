@@ -194,9 +194,21 @@ function renderPieces(){
 }
 function renderMarkers(){
  clearMarkers();
- const addRing=(square,color,radius=.39)=>{const p=coord(square),mesh=new THREE.Mesh(new THREE.RingGeometry(radius-.025,radius,48),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9,side:THREE.DoubleSide}));mesh.rotation.x=-Math.PI/2;mesh.position.set(p.x,boardY+.12,p.z);markerGroup.add(mesh)};
- if(selected)addRing(selected,0xffd36f,.43);
- for(const s of targets){const p=coord(s),piece=game.piece_at(s);if(piece){addRing(s,0xff9869,.42)}else{const dot=new THREE.Mesh(new THREE.CircleGeometry(.12,24),new THREE.MeshBasicMaterial({color:0x7de2c0,transparent:true,opacity:.85}));dot.rotation.x=-Math.PI/2;dot.position.set(p.x,boardY+.13,p.z);markerGroup.add(dot)}}
+ // 🟩 GREEN: A thin filled outline makes each tappable square easier to read.
+ // 🟪 TIP: These highlights sit just above the board so they do not flicker.
+ const addZone=(square,color,opacity)=>{
+  const p=coord(square),shape=new THREE.Shape();
+  shape.moveTo(-.47,-.47);shape.lineTo(.47,-.47);shape.lineTo(.47,.47);shape.lineTo(-.47,.47);shape.closePath();
+  const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshBasicMaterial({color,transparent:true,opacity,side:THREE.DoubleSide,depthWrite:false}));
+  mesh.rotation.x=-Math.PI/2;mesh.position.set(p.x,boardY+.105,p.z);markerGroup.add(mesh);
+  const edge=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([
+   new THREE.Vector3(p.x-.47,boardY+.11,p.z-.47),new THREE.Vector3(p.x+.47,boardY+.11,p.z-.47),
+   new THREE.Vector3(p.x+.47,boardY+.11,p.z+.47),new THREE.Vector3(p.x-.47,boardY+.11,p.z+.47)
+  ]),new THREE.LineBasicMaterial({color,transparent:true,opacity:.95}));
+  markerGroup.add(edge);
+ };
+ if(selected)addZone(selected,0xffd36f,.3);
+ for(const s of targets){const piece=game.piece_at(s);addZone(s,piece?0xff9869:0x55e6bd,piece?.22:.2)}
 }
 // 🟩 UI UPDATE: this connects chess state to readable text.
 function renderUI(){
@@ -217,20 +229,27 @@ function render(){renderPieces();renderMarkers();renderUI();drawFrame()}
 // 🟩 INPUT: Rust supplies legal destinations; this function handles selection.
 function onBoardPointer(event){
  if(event.button!==undefined&&event.button!==0)return;
- const rect=renderer.domElement.getBoundingClientRect();pointer.x=((event.clientX-rect.left)/rect.width)*2-1;pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;
+ const rect=renderer.domElement.getBoundingClientRect();
+ if(!rect.width||!rect.height)return;
+ pointer.x=((event.clientX-rect.left)/rect.width)*2-1;
+ pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;
  raycaster.setFromCamera(pointer,camera);
- const hits=raycaster.intersectObjects([...pieceGroup.children,...boardGroup.children],true);
- let square=null;
- for(const hit of hits){if(hit.instanceId!==undefined&&hit.object.userData.squares){square=hit.object.userData.squares[hit.instanceId];break}let o=hit.object;while(o&&o!==scene&&!o.userData.square)o=o.parent;if(o?.userData.square){square=o.userData.square;break}}
- if(!square)return;
+ // 🟩 GREEN: Pick against one flat board plane, then calculate the square from x/z.
+ // This is more reliable on touchscreens than asking the thumb to hit tiny 3D meshes.
+ const boardPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-(boardY+.035));
+ const point=raycaster.ray.intersectPlane(boardPlane,new THREE.Vector3());
+ if(!point||point.x< -4||point.x>=4||point.z< -4||point.z>=4)return;
+ const file=Math.floor(point.x+4),row=Math.floor(4-point.z);
+ if(file<0||file>7||row<0||row>7)return;
+ const square=String.fromCharCode(97+file)+(8-row);
  const piece=game.piece_at(square),side=game.turn();
  if(selected&&targets.includes(square)){
   const moving=game.piece_at(selected);
   const promotion=moving==="wp"&&square[1]==="8"||moving==="bp"&&square[1]==="1"?"q":"";
   if(game.makeMove(selected,square,promotion)){selected=null;targets=[];render();return}
  }
- if(piece&&piece[0]===side){selected=square;targets=Array.from(game.legalMovesFrom(square));ui.hint.textContent="Choose a glowing destination. Captures are marked in warm light."}
- else{selected=null;targets=[];ui.hint.textContent="Select one of your pieces to see its legal moves."}
+ if(piece&&piece[0]===side){selected=square;targets=Array.from(game.legalMovesFrom(square));ui.hint.textContent="Selected "+square.toUpperCase()+". Tap a highlighted square to move."}
+ else{selected=null;targets=[];ui.hint.textContent="No friendly piece on "+square.toUpperCase()+". Tap one of your pieces."}
  renderMarkers();drawFrame();
 }
 function reset(){game.reset();selected=null;targets=[];ui.hint.textContent="A new cosmic match. Sun moves first.";render()}
