@@ -50,13 +50,16 @@
         </section>
         <section class="radio-card" aria-label="Classical radio">
           <div class="settings-heading"><strong>☾ Cosmic radio</strong><span>LIVE</span></div>
-          <p id="radio-station-name" class="radio-subtitle">Radio Classique · classical music for the match</p>
+          <p id="radio-station-name" class="radio-subtitle">Radio Swiss Classic · classical music</p>
           <div class="radio-stations" role="group" aria-label="Radio station">
-            <button class="setting-button selected" data-station="Radio Classique" data-stream="https://radioclassique.ice.infomaniak.ch/radioclassique-high.mp3" aria-pressed="true">Radio Classique</button>
+            <button class="setting-button selected" data-station="Radio Swiss Classic" data-stream="https://stream.srg-ssr.ch/srgssr/rsc_de/mp3/128" aria-pressed="true">Classical</button>
+            <button class="setting-button" data-station="Radio Swiss Jazz" data-stream="https://stream.srg-ssr.ch/srgssr/rsj/mp3/128" aria-pressed="false">Jazz</button>
           </div>
-          <audio id="classical-radio" controls preload="none" src="https://radioclassique.ice.infomaniak.ch/radioclassique-high.mp3">Your browser does not support audio playback.</audio>
-          <p id="radio-status" class="settings-note">Tap Play to listen. Live playlist varies; Debussy is part of the station's classical rotation.</p>
-          <a class="radio-link" href="https://www.radioclassique.fr/direct-radio/" target="_blank" rel="noopener">Open station &amp; current playlist ↗</a>
+          <audio id="classical-radio" controls preload="none" src="https://stream.srg-ssr.ch/srgssr/rsc_de/mp3/128">Your browser does not support audio playback.</audio>
+          <p id="radio-status" class="settings-note">Choose a station, then press Play. The stream is live, so the playlist changes.</p>
+          <a class="radio-link" href="https://www.radioswissclassic.ch/en" target="_blank" rel="noopener">Radio Swiss Classic ↗</a>
+          <span class="radio-link"> · </span><a class="radio-link" href="https://www.radioswissjazz.ch/en" target="_blank" rel="noopener">Radio Swiss Jazz ↗</a>
+          <p class="settings-note">Bossa Nova: <a class="radio-link" href="https://somafm.com/bossa/" target="_blank" rel="noopener">SomaFM Bossa Beyond ↗</a> (opens externally; its stream terms prohibit embedding it in games).</p>
         </section>
         <p class="engine-note"><span></span> RUST CHESS ENGINE · LEGAL MOVES</p>
       </aside>
