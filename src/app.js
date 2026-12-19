@@ -250,15 +250,73 @@ function renderMarkers(){
  if(selected)addZone(selected,0xffd36f,.3);
  for(const s of targets){const piece=game.piece_at(s);addZone(s,piece?0xff9869:0x55e6bd,piece?.22:.2)}
 }
+// 🟩 CHARACTER VOICES: Sun and Moon have rotating lines, not static side labels.
+ // 🟪 TIP: Add new entries to these lists to give each cosmic character more personality.
+const characterVoices={
+ sun:[
+  ["SUN BURSTING WITH ENERGY","What a beautiful day for a brilliant move! ☀️"],
+  ["SUN IS THINKING","A little strategy… let me see what shines brightest."],
+  ["SUN FEELS BRILLIANT","The stars are aligning in my favor!"],
+  ["SUN IS FIRED UP","Let's light up this chessboard!"],
+  ["SUN HAS A PLAN","Every little move is part of my grand design."],
+  ["SUN IS GLOWING","A bright idea is coming…"],
+  ["SUN FEELS LUCKY","The cosmos feels especially kind today."],
+  ["SUN IS PLOTTING","Hmm… there may be more than one way to shine."],
+  ["SUN READY TO SHINE","Rise and shine. It's my move!"],
+  ["SUN IS CONFIDENT","Nothing but clear skies ahead… I hope."]
+ ],
+ moonWake:[
+  ["MOON IS WAKING UP","Yaaawn… did somebody make a move? 🌙"],
+  ["MOON STIRS","The night is young… give me a moment."],
+  ["MOON IS RUBBING ITS EYES","Was that a chess move or a shooting star?"],
+  ["MOON IS EMERGING","Alright, alright… I'm awake."]
+ ],
+ moonPuzzled:[
+  ["MOON IS PUZZLED","Hmm… what is Sun planning?"],
+  ["MOON SCRATCHES ITS HEAD","That's an interesting little move…"],
+  ["MOON IS SUSPICIOUS","I have a feeling Sun is up to something."],
+  ["MOON IS CONFUSED","Wait… let me look at that again."]
+ ],
+ moonThinking:[
+  ["MOON IS THINKING","Let me consult the stars…"],
+  ["MOON STUDIES THE BOARD","Every shadow hides a possibility."],
+  ["MOON IS CALCULATING","One moment. The night sky is full of options."],
+  ["MOON PONDERS","A quiet move can make a loud statement."]
+ ],
+ moonReply:[
+  ["MOON MAKES ITS MOVE","The night has made its choice."],
+  ["MOON STRIKES BACK","A little moonlight mischief!"],
+  ["MOON HAS A PLAN","Let's see how Sun likes this."],
+  ["MOON IS PLEASED","Hehe… didn't see that coming, did you?"],
+  ["MOON PLAYS IT COOL","Just a tiny move beneath the stars."]
+ ]
+};
+const lastVoiceIndex={sun:-1,moonWake:-1,moonPuzzled:-1,moonThinking:-1,moonReply:-1};
+function saySomething(group){
+ const lines=characterVoices[group],previous=lastVoiceIndex[group];
+ let index=Math.floor(Math.random()*lines.length);
+ if(lines.length>1&&index===previous)index=(index+1+Math.floor(Math.random()*(lines.length-1)))%lines.length;
+ lastVoiceIndex[group]=index;
+ return lines[index];
+}
+let announcedCharacterTurn=null;
+function showCharacterLine(group){
+ const [headline,line]=saySomething(group);
+ ui.turn.textContent=headline;
+ ui.hint.textContent=line;
+}
+ 
 // 🟩 UI UPDATE: this connects chess state to readable text.
 function renderUI(){
  const white=game.turn()==="w",status=game.status(),count=game.moveCount();
  updateTurnLighting(white);
- ui.turn.textContent=white?"SUN SIDE":"MOON SIDE";ui.turn.style.color=white?"#f4c56f":"#b6baf5";
+ ui.turn.style.color=white?"#f4c56f":"#b6baf5";
+ if(white&&announcedCharacterTurn!=="sun"){showCharacterLine("sun");announcedCharacterTurn="sun"}
+ if(!white)announcedCharacterTurn="moon";
  ui.status.textContent=status==="checkmate"?"Checkmate":status==="stalemate"?"Stalemate":game.isCheck()?"Check!":(white?"White":"Black")+" to move";
  ui.count.textContent="MOVE "+String(count).padStart(2,"0");
- ui.sun.textContent=white?"YOUR TURN":"WAITING";ui.sun.classList.toggle("active",white);
- ui.moon.textContent=white?"HIBERNATING":"YOUR TURN";ui.moon.classList.toggle("active",!white);
+ ui.sun.textContent=white?"GLOWING":"RECHARGING";ui.sun.classList.toggle("active",white);
+ ui.moon.textContent=white?"DREAMING":"AWAKE";ui.moon.classList.toggle("active",!white);
  const history=game.moveHistory();ui.moves.innerHTML="";
  if(!history.length){const li=document.createElement("li");li.className="empty";li.textContent="The first move is yours.";ui.moves.append(li)}
  for(let i=0;i<history.length;i+=2){const li=document.createElement("li");li.textContent=(i/2+1)+". "+history[i].slice(0,2)+" → "+history[i].slice(2,4)+(history[i+1]?"     "+history[i+1].slice(0,2)+" → "+history[i+1].slice(2,4):"");ui.moves.append(li)}
@@ -341,26 +399,27 @@ async function playMoonTurn(){
  const sequence=++turnSequence;turnTransition=true;selected=null;targets=[];
  setCameraStyleControlsDisabled(true);controls.enabled=false;
  whiteCameraPosition=camera.position.clone();
- ui.turn.textContent="MOON WAKING UP";ui.status.textContent="The Moon stirs in its sleep…";
- ui.moon.textContent="WAKING UP";ui.hint.textContent="A little cosmic stretch… the Moon is waking from hibernation.";
+ showCharacterLine("moonWake");ui.status.textContent="Moon's turn · Black to move";
+ ui.moon.textContent="WAKING UP";announcedCharacterTurn="moon";
  await Promise.all([
   transitionCameraTo(cameraDestinationForTurn(whiteCameraPosition),1350),
   animateTurnLighting(true,1550)
  ]);
  if(sequence!==turnSequence)return;
- ui.turn.textContent="MOON IS PUZZLED";ui.status.textContent="Hmm… what is Sun planning?";
- ui.moon.textContent="PUZZLED";ui.hint.textContent="Moon is rubbing its sleepy eyes and puzzling over your move…";
+ showCharacterLine("moonPuzzled");ui.status.textContent="Moon is studying Sun's move…";
+ ui.moon.textContent="PUZZLED";
  await new Promise(resolve=>setTimeout(resolve,850));
  if(sequence!==turnSequence)return;
- ui.turn.textContent="MOON THINKING";ui.status.textContent="Moon is considering its move…";
- ui.moon.textContent="THINKING";ui.hint.textContent="The Moon studies the stars and considers its reply…";
+ showCharacterLine("moonThinking");ui.status.textContent="Moon is considering its move…";
+ ui.moon.textContent="THINKING";
  await new Promise(resolve=>setTimeout(resolve,1250));
  if(sequence!==turnSequence)return;
  const moved=game.computerMove();
  if(moved){
   const after=game.moveHistory(),last=after[after.length-1];
   renderPieces();renderMarkers();renderUI();
-  ui.hint.textContent="Moon played "+last.slice(0,2).toUpperCase()+" → "+last.slice(2,4).toUpperCase()+". Your turn, Sun.";
+  const [replyTitle,replyLine]=saySomething("moonReply");
+  ui.turn.textContent=replyTitle;ui.hint.textContent=replyLine+" ("+last.slice(0,2).toUpperCase()+" → "+last.slice(2,4).toUpperCase()+")";
   await animatePieceFrom(last.slice(0,2),last.slice(2,4));
  }else render();
  if(sequence!==turnSequence)return;
@@ -456,7 +515,7 @@ function wireExperienceControls(){
 function reset(){
  turnSequence++;turnTransition=false;whiteCameraPosition=null;
  setCameraStyleControlsDisabled(false);if(controls)controls.enabled=true;
- game.reset();selected=null;targets=[];ui.hint.textContent="A new cosmic match. You are Sun; Moon replies automatically.";render()
+ game.reset();selected=null;targets=[];announcedCharacterTurn=null;ui.hint.textContent="A new cosmic match. You are Sun; Moon replies automatically.";render()
 }
 document.querySelector("#reset-game").addEventListener("click",reset);
 
