@@ -149,12 +149,12 @@ function updateTurnLighting(){ drawFrame(); }
 
 function makeBackdrop(){
  const sun=new THREE.Mesh(new THREE.SphereGeometry(.62,32,24),new THREE.MeshBasicMaterial({color:0xffc66e}));sun.position.set(-2.7,7.5,-2.6);scene.add(sun);
- sunBackdropGlow=new THREE.PointLight(0xffbd69,18,24);sunBackdropGlow.position.copy(sun.position);scene.add(sunBackdropGlow);
+ sunBackdropGlow=new THREE.PointLight(0xffa52f,16,24);sunBackdropGlow.position.copy(sun.position);scene.add(sunBackdropGlow);
  const moon=new THREE.Mesh(new THREE.SphereGeometry(.52,32,24),new THREE.MeshStandardMaterial({color:0xc1c8ed,emissive:0x454c8d,emissiveIntensity:.8,roughness:.7}));moon.position.set(2.7,7.5,2.6);scene.add(moon);
  moonBackdropGlow=new THREE.PointLight(0x8797ef,14,18);moonBackdropGlow.position.copy(moon.position);scene.add(moonBackdropGlow);
  // 🟩 GREEN: Sun hangs above White's half; Moon hangs above Black's half.
  // 🟪 TIP: Their warm and cool spotlights point down at their own ranks.
- sunTurnLight=new THREE.SpotLight(0xffd18a,2.8,25,Math.PI/3,0.72,1.4);
+ sunTurnLight=new THREE.SpotLight(0xffad42,3.1,25,Math.PI/3,0.72,1.4);
  sunTurnLight.position.set(-2.8,8.5,-2.8);sunTurnLight.target.position.set(0,0.15,-2.25);
  scene.add(sunTurnLight,sunTurnLight.target);
  moonTurnLight=new THREE.SpotLight(0xaabaff,2.6,25,Math.PI/3,0.72,1.4);
@@ -265,7 +265,7 @@ function renderUI(){
 function render(){renderPieces();renderMarkers();renderUI();drawFrame()}
 // 🟩 CAMERA TRANSITION: smoothly orbit to the other player's side.
 // 🟪 TIP: Smoothstep easing avoids a sudden camera snap on phones and desktops.
-function animateCameraTo(destination,duration=1050){
+function animateCameraTo(destination,duration=1900){
  return new Promise(resolve=>{
   const start=camera.position.clone(),end=destination.clone(),began=performance.now();
   const tick=now=>{
@@ -315,7 +315,7 @@ async function playMoonTurn(){
  }else render();
  if(sequence!==turnSequence)return;
  await new Promise(resolve=>setTimeout(resolve,300));
- if(whiteCameraPosition)await animateCameraTo(whiteCameraPosition,950);
+ if(whiteCameraPosition)await animateCameraTo(whiteCameraPosition,1900);
  if(sequence!==turnSequence)return;
  whiteCameraPosition=null;turnTransition=false;controls.enabled=true;render();
 }
