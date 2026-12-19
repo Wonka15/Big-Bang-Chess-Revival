@@ -181,7 +181,7 @@ function setEndgameSkyActive(active,advantage=0){
  const lead=Math.max(0,-advantage);
  const strength=THREE.MathUtils.clamp((lead-2)/8,0,1);
  // 🟩 LUNAR ECLIPSE: Moon darkens progressively when she falls behind, then brightens on recovery.
- const moonStrength=THREE.MathUtils.clamp((advantage-2)/8,0,1);
+ const moonStrength=active?THREE.MathUtils.clamp((advantage-2)/8,0,1):0;
  if(moonDisc?.material){
   moonDisc.material.color.set(0xc1c8ed).lerp(moonDarkColor,moonStrength);
   moonDisc.material.emissive.set(0x454c8d).lerp(moonDarkEmissive,moonStrength);
