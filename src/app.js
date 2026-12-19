@@ -1,6 +1,6 @@
-import init, { ChessEngine } from "../pkg/big_bang_chess_engine.js";
-import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+// 🟩 STARTUP SAFETY: load external modules inside start() so a failed download shows a readable error.
+// 🟪 TIP: Dynamic imports let the loading screen explain whether WASM, Three.js, or graphics failed.
+let init,ChessEngine,THREE,OrbitControls;
 
 // 🟩 BEGINNER MAP: scene is the 3D world; game is the Rust chess-rules engine.
 // 🟪 TIP: Start with renderUI() for the sidebar and renderPieces() for 3D models.
@@ -649,6 +649,14 @@ document.querySelector("#flip-board").addEventListener("click",()=>{flipped=!fli
 document.querySelector("#camera-home").addEventListener("click",()=>{controls.reset();drawFrame()});
 document.querySelector("#flip-view").addEventListener("click",()=>{camera.position.set(-camera.position.x,camera.position.y,-camera.position.z);controls.update();drawFrame()});
 async function start(){
+ startupStage="Loading the game modules";
+ const [engineModule,threeModule,controlsModule]=await Promise.all([
+  import("../pkg/big_bang_chess_engine.js"),
+  import("three"),
+  import("three/addons/controls/OrbitControls.js")
+ ]);
+ init=engineModule.default;ChessEngine=engineModule.ChessEngine;
+ THREE=threeModule;OrbitControls=controlsModule.OrbitControls;
  startupStage="Loading the Rust/WebAssembly chess engine";
  await init();game=new ChessEngine();
  startupStage="Starting the phone graphics (WebGL 2)";
