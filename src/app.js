@@ -120,7 +120,7 @@ function renderPieces(){
  clearGroup(pieceGroup);pieceMeshes.clear();
  for(let rank=1;rank<=8;rank++)for(let file=0;file<8;file++){
   const square=String.fromCharCode(97+file)+rank,piece=game.piece_at(square);if(!piece)continue;
-  const model=buildPiece(piece,piece[0]),pos=coord(square);model.position.set(pos.x,boardY+.055,pos.z);
+  const model=buildPiece(piece,piece[0]),pos=coord(square);model.position.set(pos.x,boardY+.015,pos.z);
   model.userData={square,piece};pieceGroup.add(model);pieceMeshes.set(square,model);
  }
 }
