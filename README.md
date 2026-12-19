@@ -5,9 +5,47 @@ A community-built tribute to the spirit of classic Macintosh chess games, with a
 ## Project goals
 - Build a polished, browser-playable chess game with a warm retro-Mac personality.
 - Give the Sun and Moon sides distinct visual identities.
-- Keep the game easy to run: plain HTML, CSS, and JavaScript.
+- Use Rust for the chess rules engine, compiled to WebAssembly for the browser.
+- Explore Anthropic Rattle as a separate formal-verification research track.
 - Document the original game's history and preservation research separately from the new implementation.
 - Use original code and newly created artwork/audio. Do not redistribute original commercial game files or assets without permission.
+
+## Engine architecture
+
+The project now has three distinct layers:
+
+- **Rust engine** — `engine/` owns the board state, legal move generation, move application, check, checkmate, and stalemate detection. It uses the Rust `chess` crate.
+- **WebAssembly bridge** — `wasm-bindgen` exposes the Rust engine to the browser. GitHub Actions builds the WebAssembly package into `pkg/` before deploying Pages.
+- **JavaScript interface** — `src/app.js` renders the Sun-vs-Moon board and sends player moves to the Rust engine. JavaScript no longer decides whether a move is legal.
+
+### Build locally
+
+You need Rust and wasm-pack:
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-pack
+cd engine
+wasm-pack build --target web --out-dir ../pkg --release
+```
+
+Then serve the repository root with a local web server (ES modules and WebAssembly should not be opened directly through a `file://` URL). For example:
+
+```sh
+python3 -m http.server 8000
+```
+
+Open `http://localhost:8000`.
+
+### Current engine scope
+
+The Rust engine enforces legal chess moves and handles check, checkmate, and stalemate. The move journal currently displays coordinate notation, and pawn promotion defaults to a queen. Draw claims, repetition tracking, the 50-move rule, and a promotion chooser are follow-up work.
+
+## Rattle verification research
+
+See [verification/rattle/README.md](verification/rattle/README.md). Rattle is being investigated for small rule invariants and formal contracts, not shipped as part of the browser engine.
+
+Important limitation: Anthropic's Rattle research preview currently targets x86-64 Linux, has an incomplete standard library, and is not security audited. It does not currently target WebAssembly. The initial Rattle Rust-dialect coordinate example is a starter experiment, **not a completed formal proof**. We will not claim that the deployed Rust/WASM engine is verified by Rattle.
 
 ## Historical background: Big Bang Chess
 
@@ -41,23 +79,15 @@ Until the original 1.x terms are verified:
 
 **Working conclusion:** Big Bang Chess had a genuine freeware release, but the right to redistribute that release has not been established. This project documents the distinction and aims to recreate the experience using independently written code and newly created assets.
 
-## Try it locally
-Open `index.html` in a modern browser. The chess rules library is loaded from jsDelivr, so an internet connection is needed for legal move validation.
-
-## GitHub Pages
-The included workflow publishes the site to GitHub Pages when changes are pushed to `main`.
-
-1. Open **Settings → Pages**.
-2. Under **Build and deployment → Source**, choose **GitHub Actions**.
-3. Push a commit to `main`; the workflow will publish the site.
-4. The Pages URL will appear in **Settings → Pages** after the first successful deployment.
-
 ## Project map
 - `index.html` — game interface
 - `src/styles.css` — visual design
-- `src/app.js` — board, interaction, and game controls
+- `src/app.js` — board rendering and browser interaction
+- `engine/` — Rust chess engine and WebAssembly bindings
+- `verification/rattle/` — Rattle verification experiment
 - `docs/` — research and preservation notes
 - `archive/` — notes about lawful preservation of original materials
+- `pkg/` — generated WebAssembly package (created during deployment)
 
 ## Status
-Early prototype: playable chess board, legal move handling, move history, reset, and side-to-move display. More personality, animation, sound, and accessibility work will follow.
+The browser now delegates chess rules to a Rust/WebAssembly engine. The Rattle track is an early verification experiment; its contracts and proofs still need to be developed and checked on the supported Linux toolchain.
