@@ -14,6 +14,8 @@ const ui={
 let game,scene,camera,renderer,controls,raycaster,pointer;
 let boardGroup,pieceGroup,markerGroup;
 let selected=null,targets=[],flipped=false,pointerStart=null;
+// 🟪 TIP: startupStage helps us show the actual step that failed on a phone.
+let startupStage="Loading the game";
 
 const squareSize=1,boardY=.18;
 const piecePrototypeCache=new Map();
@@ -104,10 +106,16 @@ function makeBackdrop(){
 }
 // 🟦 SCENE SETUP: camera, lights, board, and touch-friendly controls.
 function initScene(){
+ startupStage="Preparing the 3D scene";
  scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x0b1223,.018);
  camera=new THREE.PerspectiveCamera(38,1,.1,100);camera.position.set(8,10,11);
  const compact=matchMedia("(max-width: 850px)").matches;
- renderer=new THREE.WebGLRenderer({antialias:!compact,alpha:true,powerPreference:"high-performance"});
+ // 🟩 GREEN: Three.js r180 requires WebGL 2. Create a low-power-friendly context first.
+ // 🟪 PURPLE TIP: "default" lets the phone/browser choose the best GPU power mode.
+ const canvas=document.createElement("canvas");
+ const context=canvas.getContext("webgl2",{alpha:true,antialias:!compact,powerPreference:"default",failIfMajorPerformanceCaveat:false,depth:true,stencil:false,preserveDrawingBuffer:false});
+ if(!context)throw new Error("This browser did not provide WebGL 2. Update Chrome, enable hardware acceleration, and make sure Android is not in battery-saving mode.");
+ renderer=new THREE.WebGLRenderer({canvas,context,antialias:!compact,alpha:true,powerPreference:"default"});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,compact?1.35:1.6));
  renderer.shadowMap.enabled=false;
  renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
@@ -189,6 +197,14 @@ document.querySelector("#flip-board").addEventListener("click",()=>{flipped=!fli
 document.querySelector("#camera-home").addEventListener("click",()=>{controls.reset();drawFrame()});
 document.querySelector("#flip-view").addEventListener("click",()=>{camera.position.set(-camera.position.x,camera.position.y,-camera.position.z);controls.update();drawFrame()});
 async function start(){
- await init();game=new ChessEngine();initScene();render();
+ startupStage="Loading the Rust/WebAssembly chess engine";
+ await init();game=new ChessEngine();
+ startupStage="Starting the phone graphics (WebGL 2)";
+ initScene();startupStage="Drawing the chessboard";render();
 }
-start().catch(error=>{console.error(error);host.innerHTML='<div class="loading"><span>☄</span><b>Could not start the 3D board.</b><small>Check WebGL support and reload the page.</small></div>';ui.status.textContent="3D engine unavailable";ui.hint.textContent=String(error.message||error)});
+start().catch(error=>{
+ console.error("Big Bang Chess startup failed during: "+startupStage,error);
+ const detail=String(error?.message||error||"Unknown startup error");
+ host.innerHTML='<div class="loading"><span>☄</span><b>Could not start the 3D board.</b><small>'+startupStage+': '+detail.replace(/[&<>"]/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[char]))+'</small><small>Try the latest Chrome, turn off Battery Saver, and reload.</small></div>';
+ ui.status.textContent="3D engine unavailable";ui.hint.textContent=startupStage+": "+detail;
+});
