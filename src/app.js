@@ -28,53 +28,23 @@ function drawFrame(){if(renderer&&scene&&camera)renderer.render(scene,camera)}
 function makeMaterial(color,metalness=.35,roughness=.3,emissive=0x000000){
  return new THREE.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity:.12});
 }
-function lathe(points,material,segments=32){
- const geometry=new THREE.LatheGeometry(points.map(([x,y])=>new THREE.Vector2(x,y)),segments);
- geometry.computeVertexNormals();
- return new THREE.Mesh(geometry,material);
-}
-function pawn(material){
- const g=new THREE.Group();
- g.add(lathe([[0,.02],[.25,.02],[.28,.08],[.22,.15],[.13,.23],[.12,.42],[.2,.49],[.18,.54],[0,.54]],material));
- const head=new THREE.Mesh(new THREE.SphereGeometry(.145,24,16),material);head.position.y=.65;g.add(head);return g;
-}
-function rook(material){
- const g=new THREE.Group();
- g.add(lathe([[0,.02],[.3,.02],[.34,.1],[.25,.17],[.2,.25],[.2,.66],[.28,.72],[.28,.8],[.2,.83],[.2,.91],[0,.91]],material));
- const cap=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,.13,4),material);cap.position.y=.96;cap.rotation.y=Math.PI/4;g.add(cap);return g;
-}
-function bishop(material){
- const g=new THREE.Group();
- g.add(lathe([[0,.02],[.29,.02],[.32,.1],[.23,.18],[.16,.28],[.13,.58],[.2,.69],[.19,.76],[.12,.8],[0,.8]],material));
- const orb=new THREE.Mesh(new THREE.SphereGeometry(.105,20,14),material);orb.position.y=.88;g.add(orb);
- const slash=new THREE.Mesh(new THREE.TorusGeometry(.13,.025,8,24),makeMaterial(0xf4d99b,.5,.25));slash.position.y=.9;slash.rotation.x=Math.PI/2;g.add(slash);return g;
-}
-function queen(material){
- const g=lathe([[0,.02],[.31,.02],[.35,.1],[.24,.18],[.17,.3],[.14,.65],[.23,.75],[.24,.84],[.15,.89],[.12,.96],[0,.96]],material);
- for(let i=0;i<5;i++){const a=i*Math.PI*2/5;const orb=new THREE.Mesh(new THREE.SphereGeometry(.075,12,10),material);orb.position.set(Math.cos(a)*.2,1.02,Math.sin(a)*.2);g.add(orb)}
- const crown=new THREE.Mesh(new THREE.SphereGeometry(.1,16,12),material);crown.position.y=1.08;g.add(crown);return g;
-}
-function king(material){
- const g=lathe([[0,.02],[.31,.02],[.35,.1],[.24,.18],[.17,.3],[.15,.7],[.24,.8],[.23,.9],[.13,.95],[0,.95]],material);
- const stem=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.3,12),material);stem.position.y=1.08;g.add(stem);
- const crossH=new THREE.Mesh(new THREE.BoxGeometry(.28,.045,.06),material);crossH.position.y=1.16;g.add(crossH);
- const crossV=new THREE.Mesh(new THREE.BoxGeometry(.06,.25,.06),material);crossV.position.y=1.17;g.add(crossV);return g;
-}
-function knight(material){
- const g=new THREE.Group();
- g.add(lathe([[0,.02],[.3,.02],[.34,.1],[.24,.18],[.16,.27],[.14,.42],[.22,.48],[.18,.55],[0,.55]],material));
- const neck=new THREE.Mesh(new THREE.BoxGeometry(.22,.46,.24),material);neck.position.set(0,.72,-.04);neck.rotation.x=-.22;g.add(neck);
- const head=new THREE.Mesh(new THREE.BoxGeometry(.28,.34,.32),material);head.position.set(0,.99,-.08);head.rotation.x=-.15;g.add(head);
- const muzzle=new THREE.Mesh(new THREE.ConeGeometry(.13,.25,4),material);muzzle.position.set(0,.91,-.31);muzzle.rotation.x=-Math.PI/2;g.add(muzzle);
- const ear=new THREE.Mesh(new THREE.ConeGeometry(.07,.23,4),material);ear.position.set(-.09,1.22,-.03);ear.rotation.z=-.18;g.add(ear);
- const ear2=ear.clone();ear2.position.x=.09;g.add(ear2);return g;
-}
+// 🟩 GREEN: A lathe spins a simple side profile into a low-poly chess body.
+function lathe(points,material,segments=12){const geo=new THREE.LatheGeometry(points.map(([x,y])=>new THREE.Vector2(x,y)),segments);geo.computeVertexNormals();return new THREE.Mesh(geo,material)}
+function pawn(m){const g=new THREE.Group();g.add(lathe([[0,.02],[.25,.02],[.29,.08],[.2,.19],[.13,.27],[.13,.43],[.19,.5],[.17,.55],[0,.55]],m));const c=new THREE.Mesh(new THREE.TorusGeometry(.14,.03,5,12),m);c.rotation.x=Math.PI/2;c.position.y=.54;g.add(c);const h=new THREE.Mesh(new THREE.IcosahedronGeometry(.145,1),m);h.position.y=.69;g.add(h);return g}
+function rook(m){const g=new THREE.Group();g.add(lathe([[0,.02],[.29,.02],[.34,.09],[.23,.2],[.22,.69],[.29,.76],[.3,.88],[.22,.92],[0,.92]],m));for(let i=0;i<6;i++){const a=i*Math.PI/3,b=new THREE.Mesh(new THREE.BoxGeometry(.13,.16,.13),m);b.position.set(Math.cos(a)*.19,1,Math.sin(a)*.19);g.add(b)}return g}
+function bishop(m,a){const g=new THREE.Group();g.add(lathe([[0,.02],[.29,.02],[.33,.1],[.23,.2],[.15,.32],[.13,.58],[.19,.7],[.1,.8],[0,.82]],m));const hat=new THREE.Mesh(new THREE.ConeGeometry(.16,.27,8),m);hat.position.y=.92;g.add(hat);const slash=new THREE.Mesh(new THREE.TorusGeometry(.105,.023,5,12),a);slash.position.y=.91;slash.rotation.x=Math.PI/2;slash.rotation.z=Math.PI/4;g.add(slash);return g}
+function queen(m,a){const g=lathe([[0,.02],[.31,.02],[.35,.1],[.24,.2],[.16,.32],[.14,.7],[.23,.8],[.22,.94],[0,1]],m);for(let i=0;i<5;i++){const t=new THREE.Mesh(new THREE.ConeGeometry(.065,.22,5),m),v=i*Math.PI*2/5;t.position.set(Math.cos(v)*.19,1.09,Math.sin(v)*.19);g.add(t)}const jewel=new THREE.Mesh(new THREE.IcosahedronGeometry(.06,0),a);jewel.position.y=1.08;g.add(jewel);return g}
+function king(m,a){const g=lathe([[0,.02],[.32,.02],[.36,.1],[.25,.2],[.16,.32],[.15,.74],[.24,.83],[.22,.96],[0,.99]],m);const collar=new THREE.Mesh(new THREE.TorusGeometry(.17,.025,5,12),a);collar.rotation.x=Math.PI/2;collar.position.y=.84;g.add(collar);const v=new THREE.Mesh(new THREE.BoxGeometry(.065,.3,.07),m);v.position.y=1.25;g.add(v);const h=new THREE.Mesh(new THREE.BoxGeometry(.26,.065,.07),m);h.position.y=1.3;g.add(h);return g}
+function knight(m,a){const g=new THREE.Group();g.add(lathe([[0,.02],[.3,.02],[.34,.1],[.24,.2],[.15,.3],[.14,.47],[.2,.55],[0,.58]],m));
+// 🟩 GREEN: This extruded horse profile replaces the old stack of boxes.
+const shape=new THREE.Shape();shape.moveTo(-.17,.48);shape.lineTo(-.16,.77);shape.lineTo(-.27,1.02);shape.lineTo(-.12,.96);shape.lineTo(-.03,1.16);shape.lineTo(.04,1.02);shape.lineTo(.19,.94);shape.lineTo(.28,.82);shape.lineTo(.17,.78);shape.lineTo(.12,.65);shape.lineTo(.09,.51);shape.closePath();
+const geo=new THREE.ExtrudeGeometry(shape,{depth:.22,bevelEnabled:true,bevelSegments:1,steps:1,bevelSize:.02,bevelThickness:.02});geo.translate(0,0,-.11);g.add(new THREE.Mesh(geo,m));const eye=new THREE.Mesh(new THREE.SphereGeometry(.025,6,5),a);eye.position.set(.13,.91,.12);g.add(eye);return g}
 function buildPiece(type,color){
  const cacheKey=type+":"+color;
  if(piecePrototypeCache.has(cacheKey))return piecePrototypeCache.get(cacheKey).clone(true);
  const mat=makeMaterial(color=== "w"?0xf2e7ce:0x424c72,color==="w"?.45:.65,color==="w"?.26:.3,color==="w"?0x47301a:0x151a3b);
  const p=type[1];let g;
- if(p==="p")g=pawn(mat);else if(p==="r")g=rook(mat);else if(p==="n")g=knight(mat);else if(p==="b")g=bishop(mat);else if(p==="q")g=queen(mat);else g=king(mat);
+ const accent=makeMaterial(color==="w"?0xc58b3f:0x9da9e8,.55,.28);if(p==="p")g=pawn(mat);else if(p==="r")g=rook(mat);else if(p==="n")g=knight(mat,accent);else if(p==="b")g=bishop(mat,accent);else if(p==="q")g=queen(mat,accent);else g=king(mat,accent);
  g.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
  const ring=new THREE.Mesh(new THREE.TorusGeometry(.31,.018,8,40),makeMaterial(color==="w"?0xf5c66f:0xaeb9fa,.6,.25,color==="w"?0x9b5e1b:0x424a9b));
  ring.rotation.x=Math.PI/2;ring.position.y=.025;g.add(ring);
@@ -246,13 +216,13 @@ function onBoardPointer(event){
  if(selected&&targets.includes(square)){
   const moving=game.piece_at(selected);
   const promotion=moving==="wp"&&square[1]==="8"||moving==="bp"&&square[1]==="1"?"q":"";
-  if(game.makeMove(selected,square,promotion)){selected=null;targets=[];render();return}
+  if(game.makeMove(selected,square,promotion)){selected=null;targets=[];render();if(game.status()==="ongoing"&&game.turn()==="b"){ui.hint.textContent="Moon is considering its move…";game.computerMove();selected=null;targets=[];render()}return}
  }
  if(piece&&piece[0]===side){selected=square;targets=Array.from(game.legalMovesFrom(square));ui.hint.textContent="Selected "+square.toUpperCase()+". Tap a highlighted square to move."}
  else{selected=null;targets=[];ui.hint.textContent="No friendly piece on "+square.toUpperCase()+". Tap one of your pieces."}
  renderMarkers();drawFrame();
 }
-function reset(){game.reset();selected=null;targets=[];ui.hint.textContent="A new cosmic match. Sun moves first.";render()}
+function reset(){game.reset();selected=null;targets=[];ui.hint.textContent="A new cosmic match. You are Sun; Moon replies automatically.";render()}
 document.querySelector("#reset-game").addEventListener("click",reset);
 
 document.querySelector("#flip-board").addEventListener("click",()=>{flipped=!flipped;camera.position.set(flipped?-8:8,10,flipped?-11:11);controls.target.set(0,.1,0);controls.update();drawFrame()});
