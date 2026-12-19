@@ -26,8 +26,14 @@
     "targets": [
       "dmg"
     ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns"
+    ],
     "category": "Game",
     "shortDescription": "A cosmic Sun-versus-Moon chess game",
     "longDescription": "A retro Macintosh-inspired 3D chess game with a Rust-powered rules engine, celestial Sun and Moon personalities, and a responsive browser experience."
   }
-}\n
+}
