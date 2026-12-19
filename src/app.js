@@ -292,9 +292,9 @@ function animateCameraTo(destination,duration=2500){
 function animateTurnLighting(moonSide,duration=1050){
  const values=[
   [sunBackdropGlow,sunBackdropGlow?.intensity??0,moonSide?0:16],
-  [sunTurnLight,sunTurnLight?.intensity??0,moonSide?.08:3.1],
-  [ambientLight,ambientLight?.intensity??0,moonSide?.55:2.1],
-  [sunKeyLight,sunKeyLight?.intensity??0,moonSide?.18:2.4],
+  [sunTurnLight,sunTurnLight?.intensity??0,moonSide ? 0.08 : 3.1],
+  [ambientLight,ambientLight?.intensity??0,moonSide ? 0.55 : 2.1],
+  [sunKeyLight,sunKeyLight?.intensity??0,moonSide ? 0.18 : 2.4],
   [moonFillLight,moonFillLight?.intensity??0,moonSide?2.8:2.3],
   [moonTurnLight,moonTurnLight?.intensity??0,moonSide?3.5:2.6]
  ];
