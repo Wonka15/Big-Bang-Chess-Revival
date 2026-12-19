@@ -55,7 +55,9 @@ function buildPiece(type,color){
  piecePrototypeCache.set(cacheKey,g);
  return g.clone(true);
 }
-function coord(square){const file=square.charCodeAt(0)-97,rank=Number(square[1])-1;return {x:(file-3.5)*squareSize,z:(3.5-rank)*squareSize};}
+// 🟩 BOARD COORDINATES: rank 8 is the far (+Z) edge; rank 1 is the near (-Z) edge.
+ // 🟪 TIP: Keep this formula aligned with makeBoard() and onBoardPointer() or pieces won't sit under their taps.
+function coord(square){const file=square.charCodeAt(0)-97,rank=Number(square[1]);return {x:(file-3.5)*squareSize,z:(rank-4.5)*squareSize};}
 function makeBoard(){
  boardGroup=new THREE.Group();scene.add(boardGroup);
  const base=new THREE.Mesh(new THREE.BoxGeometry(8.45,.32,8.45),makeMaterial(0x151b2b,.65,.32));base.position.y=0;boardGroup.add(base);
@@ -124,17 +126,17 @@ function stopStarTwinkle(){
 function updateTurnLighting(){ drawFrame(); }
 
 function makeBackdrop(){
- const sun=new THREE.Mesh(new THREE.SphereGeometry(.62,32,24),new THREE.MeshBasicMaterial({color:0xffc66e}));sun.position.set(-2.7,7.5,2.6);scene.add(sun);
+ const sun=new THREE.Mesh(new THREE.SphereGeometry(.62,32,24),new THREE.MeshBasicMaterial({color:0xffc66e}));sun.position.set(-2.7,7.5,-2.6);scene.add(sun);
  sunBackdropGlow=new THREE.PointLight(0xffbd69,18,24);sunBackdropGlow.position.copy(sun.position);scene.add(sunBackdropGlow);
- const moon=new THREE.Mesh(new THREE.SphereGeometry(.52,32,24),new THREE.MeshStandardMaterial({color:0xc1c8ed,emissive:0x454c8d,emissiveIntensity:.8,roughness:.7}));moon.position.set(2.7,7.5,-2.6);scene.add(moon);
+ const moon=new THREE.Mesh(new THREE.SphereGeometry(.52,32,24),new THREE.MeshStandardMaterial({color:0xc1c8ed,emissive:0x454c8d,emissiveIntensity:.8,roughness:.7}));moon.position.set(2.7,7.5,2.6);scene.add(moon);
  moonBackdropGlow=new THREE.PointLight(0x8797ef,14,18);moonBackdropGlow.position.copy(moon.position);scene.add(moonBackdropGlow);
  // 🟩 GREEN: Sun hangs above White's half; Moon hangs above Black's half.
  // 🟪 TIP: Their warm and cool spotlights point down at their own ranks.
  sunTurnLight=new THREE.SpotLight(0xffd18a,2.8,25,Math.PI/3,0.72,1.4);
- sunTurnLight.position.set(-2.8,8.5,2.8);sunTurnLight.target.position.set(0,0.15,2.25);
+ sunTurnLight.position.set(-2.8,8.5,-2.8);sunTurnLight.target.position.set(0,0.15,-2.25);
  scene.add(sunTurnLight,sunTurnLight.target);
  moonTurnLight=new THREE.SpotLight(0xaabaff,2.6,25,Math.PI/3,0.72,1.4);
- moonTurnLight.position.set(2.8,8.5,-2.8);moonTurnLight.target.position.set(0,0.15,-2.25);
+ moonTurnLight.position.set(2.8,8.5,2.8);moonTurnLight.target.position.set(0,0.15,2.25);
  scene.add(moonTurnLight,moonTurnLight.target);
 }
 // 🟦 SCENE SETUP: camera, lights, board, and touch-friendly controls.
