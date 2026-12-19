@@ -313,7 +313,7 @@ async function playMoonTurn(){
  ui.hint.textContent="Moon is studying the position…";
  await new Promise(resolve=>setTimeout(resolve,1150));
  if(sequence!==turnSequence)return;
- const before=game.moveHistory(),moved=game.computerMove();
+ const moved=game.computerMove();
  if(moved){
   const after=game.moveHistory(),last=after[after.length-1];
   renderPieces();renderMarkers();renderUI();
@@ -395,7 +395,11 @@ function wireExperienceControls(){
  audio.addEventListener('error',()=>document.querySelector('#radio-status').textContent='Stream unavailable here · try the station website.');
 }
 
-function reset(){game.reset();selected=null;targets=[];ui.hint.textContent="A new cosmic match. You are Sun; Moon replies automatically.";render()}
+function reset(){
+ turnSequence++;turnTransition=false;whiteCameraPosition=null;
+ if(controls)controls.enabled=true;
+ game.reset();selected=null;targets=[];ui.hint.textContent="A new cosmic match. You are Sun; Moon replies automatically.";render()
+}
 document.querySelector("#reset-game").addEventListener("click",reset);
 
 document.querySelector("#flip-board").addEventListener("click",()=>{flipped=!flipped;camera.position.set(flipped?-8:8,10,flipped?-11:11);controls.target.set(0,.1,0);controls.update();drawFrame()});
