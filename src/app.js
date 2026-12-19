@@ -14,7 +14,9 @@ const ui={
 let game,scene,camera,renderer,controls,raycaster,pointer;
 let boardGroup,pieceGroup,markerGroup,starfield,resizeScene;
 // 🟩 TURN LIGHTS: these lights follow the Sun side / Moon side turn.
-let sunTurnLight,moonTurnLight,sunBackdropGlow,moonBackdropGlow,sunDisc;
+let sunTurnLight,moonTurnLight,sunBackdropGlow,moonBackdropGlow,sunDisc,moonDisc;
+// 🟩 MOON ECLIPSE: reusable colors let Moon darken smoothly as her material disadvantage grows.
+let moonRainMaterial,moonDarkColor,moonDarkEmissive;
 let ambientLight,sunKeyLight,moonFillLight;
 let lightingFrame=null,lastLightingSide=null;
 let selected=null,targets=[],flipped=false,playerSide="w";
@@ -115,7 +117,8 @@ function makeEndgameSky(){
   moonRainPositions[k+3]=x-.055;moonRainPositions[k+4]=y-.32;moonRainPositions[k+5]=z;
  }
  moonRainGeometry=new THREE.BufferGeometry();moonRainGeometry.setAttribute("position",new THREE.BufferAttribute(moonRainPositions,3));
- const rain=new THREE.LineSegments(moonRainGeometry,new THREE.LineBasicMaterial({color:0xa9c8ff,transparent:true,opacity:.62}));
+ moonRainMaterial=new THREE.LineBasicMaterial({color:0xa9c8ff,transparent:true,opacity:.62});
+ const rain=new THREE.LineSegments(moonRainGeometry,moonRainMaterial);
  moonRainEffect=rain;endgameSkyGroup.add(rain);
  // 🟩 SUN VICTORY GROUP: keep all of Sun's celebration effects together for easy mood control.
  sunVictoryEffect=new THREE.Group();endgameSkyGroup.add(sunVictoryEffect);
@@ -173,10 +176,19 @@ function setEndgameSkyActive(active,advantage=0){
  // A negative score means Sun is ahead, so Moon's rain and Sun's celebration appear together.
  endgameSkyActive=active;endgameSkyGroup.visible=active;
  const sunIsWinning=advantage<=-2;
- // 🟩 Scale celebration smoothly: a 2-point lead is a gentle glow; a 10+ point lead is a full burst.
+ const moonIsLosing=advantage>=2;
+ // 🟩 Scale Sun's celebration smoothly as its material lead grows.
  const lead=Math.max(0,-advantage);
  const strength=THREE.MathUtils.clamp((lead-2)/8,0,1);
- if(moonRainEffect)moonRainEffect.visible=active&&sunIsWinning;
+ // 🟩 LUNAR ECLIPSE: Moon darkens progressively when she falls behind, then brightens on recovery.
+ const moonStrength=THREE.MathUtils.clamp((advantage-2)/8,0,1);
+ if(moonDisc?.material){
+  moonDisc.material.color.set(0xc1c8ed).lerp(moonDarkColor,moonStrength);
+  moonDisc.material.emissive.set(0x454c8d).lerp(moonDarkEmissive,moonStrength);
+  moonDisc.material.emissiveIntensity=THREE.MathUtils.lerp(.8,.12,moonStrength);
+ }
+ if(moonRainMaterial)moonRainMaterial.opacity=THREE.MathUtils.lerp(.48,.92,moonStrength);
+ if(moonRainEffect)moonRainEffect.visible=active&&moonIsLosing;
  if(sunVictoryEffect){
   sunVictoryEffect.visible=active&&sunIsWinning;
   sunVictoryEffect.scale.setScalar(1+strength*.65);
@@ -257,8 +269,11 @@ function updateTurnLighting(whiteTurn=game?.turn()==="w"){
 function makeBackdrop(){
  sunDisc=new THREE.Mesh(new THREE.SphereGeometry(.62,32,24),new THREE.MeshBasicMaterial({color:0xffc66e}));sunDisc.position.set(-2.7,7.5,-2.6);scene.add(sunDisc);
  sunBackdropGlow=new THREE.PointLight(0xffa52f,16,24);sunBackdropGlow.position.copy(sunDisc.position);scene.add(sunBackdropGlow);
- const moon=new THREE.Mesh(new THREE.SphereGeometry(.52,32,24),new THREE.MeshStandardMaterial({color:0xc1c8ed,emissive:0x454c8d,emissiveIntensity:.8,roughness:.7}));moon.position.set(2.7,7.5,2.6);scene.add(moon);
- moonBackdropGlow=new THREE.PointLight(0x8797ef,14,18);moonBackdropGlow.position.copy(moon.position);scene.add(moonBackdropGlow);
+ moonDisc=new THREE.Mesh(new THREE.SphereGeometry(.52,32,24),new THREE.MeshStandardMaterial({color:0xc1c8ed,emissive:0x454c8d,emissiveIntensity:.8,roughness:.7}));
+ moonDisc.position.set(2.7,7.5,2.6);scene.add(moonDisc);
+ // 🟩 Reuse these colors instead of allocating new materials on every board update.
+ moonDarkColor=new THREE.Color(0x28243f);moonDarkEmissive=new THREE.Color(0x100d25);
+ moonBackdropGlow=new THREE.PointLight(0x8797ef,14,18);moonBackdropGlow.position.copy(moonDisc.position);scene.add(moonBackdropGlow);
  makeEndgameSky();
  // 🟩 GREEN: Sun hangs above White's half; Moon hangs above Black's half.
  // 🟪 TIP: Their warm and cool spotlights point down at their own ranks.
