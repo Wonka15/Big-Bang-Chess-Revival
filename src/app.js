@@ -125,7 +125,8 @@ function initScene(){
  renderer.domElement.addEventListener("dblclick",e=>{e.preventDefault();controls.reset()});
  controls.update();drawFrame();
 }
-function clearGroup(group){while(group.children.length){const child=group.children[0];group.remove(child);child.geometry?.dispose();if(Array.isArray(child.material))child.material.forEach(m=>m.dispose());else child.material?.dispose()}}
+function clearGroup(group){while(group.children.length)group.remove(group.children[0]);}
+function clearMarkers(){while(markerGroup.children.length){const child=markerGroup.children[0];markerGroup.remove(child);child.geometry?.dispose();if(Array.isArray(child.material))child.material.forEach(m=>m.dispose());else child.material?.dispose()}}
 function renderPieces(){
  clearGroup(pieceGroup);pieceMeshes.clear();
  for(let rank=1;rank<=8;rank++)for(let file=0;file<8;file++){
@@ -135,7 +136,7 @@ function renderPieces(){
  }
 }
 function renderMarkers(){
- clearGroup(markerGroup);
+ clearMarkers();
  const addRing=(square,color,radius=.39)=>{const p=coord(square),mesh=new THREE.Mesh(new THREE.RingGeometry(radius-.025,radius,48),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9,side:THREE.DoubleSide}));mesh.rotation.x=-Math.PI/2;mesh.position.set(p.x,boardY+.12,p.z);markerGroup.add(mesh)};
  if(selected)addRing(selected,0xffd36f,.43);
  for(const s of targets){const p=coord(s),piece=game.piece_at(s);if(piece){addRing(s,0xff9869,.42)}else{const dot=new THREE.Mesh(new THREE.CircleGeometry(.12,24),new THREE.MeshBasicMaterial({color:0x7de2c0,transparent:true,opacity:.85}));dot.rotation.x=-Math.PI/2;dot.position.set(p.x,boardY+.13,p.z);markerGroup.add(dot)}}
