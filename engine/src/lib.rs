@@ -71,6 +71,24 @@ impl ChessEngine {
         true
     }
 
+    // 🟩 COMPUTER PLAYER: Moon chooses a legal move using a small material search.
+    // 🟪 TIP: It looks one reply ahead, keeping the opponent lightweight on phones.
+    #[wasm_bindgen(js_name = computerMove)]
+    pub fn computer_move(&mut self) -> bool {
+        if self.board.side_to_move() != Color::Black || self.board.status() != BoardStatus::Ongoing { return false; }
+        let mut chosen: Option<ChessMove> = None;
+        let mut best = i32::MAX;
+        for candidate in MoveGen::new_legal(&self.board) {
+            let next = self.board.make_move_new(candidate);
+            let score = search_position(&next, 1, i32::MIN + 1, i32::MAX);
+            if score < best { best = score; chosen = Some(candidate); }
+        }
+        if let Some(mv) = chosen {
+            self.board = self.board.make_move_new(mv);
+            self.history.push(format!("{}{}", mv.get_source(), mv.get_dest()));
+            true
+        } else { false }
+    }
     pub fn status(&self) -> String {
         match self.board.status() {
             BoardStatus::Ongoing => "ongoing",
@@ -100,6 +118,33 @@ impl ChessEngine {
 }
 
 
+// 🟩 GREEN: Positive scores favor Sun; negative scores favor Moon.
+fn search_position(board: &Board, depth: u8, mut alpha: i32, mut beta: i32) -> i32 {
+    match board.status() {
+        BoardStatus::Checkmate => return if board.side_to_move() == Color::White { -100_000 } else { 100_000 },
+        BoardStatus::Stalemate => return 0,
+        BoardStatus::Ongoing => {}
+    }
+    if depth == 0 {
+        let mut score = 0;
+        for (piece, value) in [(Piece::Pawn,100),(Piece::Knight,320),(Piece::Bishop,330),(Piece::Rook,500),(Piece::Queen,900)] {
+            let white = (*board.pieces(piece) & *board.color_combined(Color::White)).popcnt() as i32;
+            let black = (*board.pieces(piece) & *board.color_combined(Color::Black)).popcnt() as i32;
+            score += (white-black)*value;
+        }
+        return score;
+    }
+    let maximizing = board.side_to_move() == Color::White;
+    let mut best = if maximizing { i32::MIN + 1 } else { i32::MAX };
+    for mv in MoveGen::new_legal(board) {
+        let next = board.make_move_new(mv);
+        let score = search_position(&next,depth-1,alpha,beta);
+        if maximizing { best=best.max(score); alpha=alpha.max(best); }
+        else { best=best.min(score); beta=beta.min(best); }
+        if beta<=alpha { break; }
+    }
+    best
+}
 #[cfg(test)]
 mod tests {
     use super::*;
