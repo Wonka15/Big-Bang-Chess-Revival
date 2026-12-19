@@ -63,6 +63,12 @@ GitHub Actions builds each architecture on a matching macOS runner, then attache
 
 The initial builds are unsigned and not notarized. macOS may warn when opening them. A Developer ID certificate and Apple notarization credentials are required for a smoother Gatekeeper experience. See [the desktop build notes](src-tauri/README.md).
 
+## Plug-and-play Python tools
+
+Python is an optional helper toolkit for chess-game analysis, PGN handling, testing, and research. It does not replace the Rust engine and is not required to play the game or run the Mac app.
+
+For the beginner-friendly macOS setup, open the `python/` folder and double-click `setup.command` once. After setup finishes, double-click `demo.command` to run a sample PGN legality check. The setup creates a local `.venv` and installs the packages listed in `python/requirements.txt`; it does not modify your system Python. See [the Python quick-start guide](python/README.md).
+
 ## Rattle verification research
 
 See [verification/rattle/README.md](verification/rattle/README.md). Rattle is being investigated for small rule invariants and formal contracts, not shipped as part of the browser engine.
@@ -107,6 +113,7 @@ Until the original 1.x terms are verified:
 - `src/app.js` — board rendering and browser interaction
 - `engine/` — Rust chess engine and WebAssembly bindings
 - `verification/rattle/` — Rattle verification experiment
+- `python/` — optional plug-and-play Python tools and one-click macOS launchers
 - `docs/` — research and preservation notes
 - `archive/` — notes about lawful preservation of original materials
 - `pkg/` — generated WebAssembly package (created during deployment)
