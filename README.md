@@ -120,3 +120,14 @@ Until the original 1.x terms are verified:
 
 ## Status
 The browser now delegates chess rules to a Rust/WebAssembly engine. The Rattle track is an early verification experiment; its contracts and proofs still need to be developed and checked on the supported Linux toolchain.
+
+
+## 3D cosmic chess experience
+
+The browser and Tauri desktop shell share the same Three.js 3D scene in `src/app.js`. The board uses procedural 3D chess-piece geometry, Sun/Moon materials and lighting, a starfield, touch-friendly ray picking, and orbit/zoom camera controls. The Rust/WebAssembly chess engine remains responsible for legal move generation and game status.
+
+- Browser and desktop use the same `index.html`, `src/styles.css`, and `src/app.js`.
+- Three.js is currently loaded from jsDelivr through the browser import map, so the first 3D launch requires an internet connection. A future packaging pass can vendor Three.js locally for offline play.
+- Pawn promotion currently defaults to a queen.
+- Undo, computer opponent, online multiplayer, and move-piece animation are not part of this first 3D pass.
+- The current GitHub Pages and macOS workflows build the same frontend for the browser and Tauri app. A successful workflow run and physical device testing are still required before calling the release verified.
