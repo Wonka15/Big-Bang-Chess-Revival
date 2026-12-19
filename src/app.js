@@ -17,7 +17,7 @@ let boardGroup,pieceGroup,markerGroup,starfield,resizeScene;
 let sunTurnLight,moonTurnLight,sunBackdropGlow,moonBackdropGlow;
 let ambientLight,sunKeyLight,moonFillLight;
 let lightingFrame=null,lastLightingSide=null;
-let selected=null,targets=[],flipped=false;
+let selected=null,targets=[],flipped=false,playerSide="w";
 // 🟩 TURN ANIMATION: pause input while the camera gives Moon its own turn.
 let turnTransition=false,whiteCameraPosition=null,turnSequence=0;
 // 🟪 TIP: startupStage helps us show the actual step that failed on a phone.
@@ -435,6 +435,16 @@ function showTurnCharacterLine(side,phase){
 // 🟩 UI UPDATE: this connects chess state to readable text.
 function renderUI(){
  const white=game.turn()==="w",status=game.status(),count=game.moveCount();
+ const resultOverlay=document.querySelector("#result-overlay");
+ if(resultOverlay){
+  const finished=status!=="ongoing";
+  resultOverlay.hidden=!finished;
+  if(finished){
+   const heading=document.querySelector("#result-heading"),detail=document.querySelector("#result-detail");
+   heading.textContent=status==="checkmate"?"CHECKMATE!":"STALEMATE";
+   detail.textContent=status==="checkmate"?(white?"Moon wins! The Sun has been checkmated.":"Sun wins! The Moon has been checkmated."):"A draw. Neither side can make a legal move.";
+  }
+ }
  updateTurnLighting(white);
  ui.turn.style.color=white?"#f4c56f":"#b6baf5";
  if(white&&announcedCharacterTurn!=="sun"){showTurnCharacterLine("w","sun");announcedCharacterTurn="sun"}
@@ -447,7 +457,7 @@ function renderUI(){
  if(!history.length){const li=document.createElement("li");li.className="empty";li.textContent="The first move is yours.";ui.moves.append(li)}
  for(let i=0;i<history.length;i+=2){const li=document.createElement("li");li.textContent=(i/2+1)+". "+history[i].slice(0,2)+" → "+history[i].slice(2,4)+(history[i+1]?"     "+history[i+1].slice(0,2)+" → "+history[i+1].slice(2,4):"");ui.moves.append(li)}
  ui.moves.scrollTop=ui.moves.scrollHeight;
- if(status!=="ongoing")ui.hint.textContent=status==="checkmate"?"Checkmate. The "+(white?"Moon":"Sun")+" wins. Start a new game to play again.":"Stalemate. The game is a draw.";
+ if(status!=="ongoing")ui.hint.textContent=status==="checkmate"?"CHECKMATE! "+(white?"Moon":"Sun")+" wins.":"STALEMATE — the game is a draw.";
 }
 function render(){renderPieces();renderMarkers();renderUI();drawFrame()}
 // 🟩 CAMERA TRANSITION: a short, comfortable move instead of a full 180-degree spin.
@@ -521,42 +531,50 @@ function animatePieceFrom(from,to,duration=680){
   requestAnimationFrame(tick);
  });
 }
-async function playMoonTurn(){
- const sequence=++turnSequence;turnTransition=true;selected=null;targets=[];
+async function playComputerTurn(){
+ const side=game.turn(),isMoon=side==="b",sequence=++turnSequence;
+ turnTransition=true;selected=null;targets=[];
  setCameraStyleControlsDisabled(true);controls.enabled=false;
- whiteCameraPosition=camera.position.clone();
- showTurnCharacterLine("b","moonWake");ui.status.textContent="Moon's turn · Black to move";
- ui.moon.textContent="WAKING UP";announcedCharacterTurn="moon";
+ const startingCamera=camera.position.clone();
+ if(isMoon){
+  whiteCameraPosition=startingCamera;
+  showTurnCharacterLine("b","moonWake");ui.status.textContent="Moon is waking up…";ui.moon.textContent="WAKING UP";announcedCharacterTurn="moon";
+ }else{
+  showTurnCharacterLine("w","sun");ui.status.textContent="Sun is considering its move…";ui.sun.textContent="THINKING";announcedCharacterTurn="sun";
+ }
  await Promise.all([
-  transitionCameraTo(cameraDestinationForTurn(whiteCameraPosition),1350),
-  animateTurnLighting(true,1550)
+  transitionCameraTo(cameraDestinationForTurn(startingCamera),1100),
+  animateTurnLighting(isMoon,1200)
  ]);
  if(sequence!==turnSequence)return;
- showTurnCharacterLine("b","moonPuzzled");ui.status.textContent="Moon is studying Sun's move…";
- ui.moon.textContent="PUZZLED";
- await new Promise(resolve=>setTimeout(resolve,850));
+ if(isMoon){
+  showTurnCharacterLine("b","moonPuzzled");ui.moon.textContent="PUZZLED";
+ }else{
+  showTurnCharacterLine("w","sunEndgame");ui.sun.textContent="GATHERING LIGHT";
+ }
+ await new Promise(resolve=>setTimeout(resolve,isMoon?700:650));
  if(sequence!==turnSequence)return;
- showTurnCharacterLine("b","moonThinking");ui.status.textContent="Moon is considering its move…";
- ui.moon.textContent="THINKING";
- await new Promise(resolve=>setTimeout(resolve,1250));
- if(sequence!==turnSequence)return;
+ if(isMoon){showTurnCharacterLine("b","moonThinking");ui.moon.textContent="THINKING"}
  const moved=game.computerMove();
  if(moved){
-  const after=game.moveHistory(),last=after[after.length-1];
+  const history=game.moveHistory(),last=history[history.length-1];
   renderPieces();renderMarkers();
-  const [replyTitle,replyLine]=saySomething(characterMoodGroup("b","moonReply"));
-  ui.turn.textContent=replyTitle;ui.hint.textContent=replyLine+" ("+last.slice(0,2).toUpperCase()+" → "+last.slice(2,4).toUpperCase()+")";
+  const [title,line]=saySomething(isMoon?characterMoodGroup("b","moonReply"):characterMoodGroup("w","sun"));
+  ui.turn.textContent=title;ui.hint.textContent=line+" ("+last.slice(0,2).toUpperCase()+" → "+last.slice(2,4).toUpperCase()+")";
   await animatePieceFrom(last.slice(0,2),last.slice(2,4));
  }else render();
  if(sequence!==turnSequence)return;
- await new Promise(resolve=>setTimeout(resolve,300));
- if(whiteCameraPosition)await Promise.all([transitionCameraTo(whiteCameraPosition,1350),animateTurnLighting(false,1550)]);
+ await new Promise(resolve=>setTimeout(resolve,250));
+ await Promise.all([
+  transitionCameraTo(startingCamera,1100),
+  animateTurnLighting(false,1200)
+ ]);
  if(sequence!==turnSequence)return;
  whiteCameraPosition=null;turnTransition=false;setCameraStyleControlsDisabled(false);controls.enabled=true;render();
 }
 // 🟩 INPUT: Rust supplies legal destinations; this function handles selection.
 function onBoardPointer(event){
- if(turnTransition||event.button!==undefined&&event.button!==0)return;
+ if(turnTransition||game.status()!=="ongoing"||game.turn()!==playerSide||event.button!==undefined&&event.button!==0)return;
  const rect=renderer.domElement.getBoundingClientRect();
  if(!rect.width||!rect.height)return;
  pointer.x=((event.clientX-rect.left)/rect.width)*2-1;
@@ -574,7 +592,7 @@ function onBoardPointer(event){
  if(selected&&targets.includes(square)){
   const moving=game.piece_at(selected);
   const promotion=moving==="wp"&&square[1]==="8"||moving==="bp"&&square[1]==="1"?"q":"";
-  if(game.makeMove(selected,square,promotion)){selected=null;targets=[];render();if(game.status()==="ongoing"&&game.turn()==="b"){void playMoonTurn()}return}
+  if(game.makeMove(selected,square,promotion)){selected=null;targets=[];render();if(game.status()==="ongoing"&&game.turn()!==playerSide){void playComputerTurn()}return}
  }
  if(piece&&piece[0]===side){selected=square;targets=Array.from(game.legalMovesFrom(square));ui.hint.textContent="Selected "+square.toUpperCase()+". Tap a highlighted square to move."}
  else{selected=null;targets=[];ui.hint.textContent="No friendly piece on "+square.toUpperCase()+". Tap one of your pieces."}
@@ -638,12 +656,22 @@ function wireExperienceControls(){
  audio.addEventListener('error',()=>document.querySelector('#radio-status').textContent='Stream unavailable here · try the station website.');
 }
 
-function reset(){
- turnSequence++;turnTransition=false;whiteCameraPosition=null;
+function openSidePicker(){
+ turnSequence++;turnTransition=false;whiteCameraPosition=null;selected=null;targets=[];
  setCameraStyleControlsDisabled(false);if(controls)controls.enabled=true;
- game.reset();selected=null;targets=[];announcedCharacterTurn=null;ui.hint.textContent="A new cosmic match. You are Sun; Moon replies automatically.";render()
+ document.querySelector("#result-overlay").hidden=true;
+ document.querySelector("#side-picker").hidden=false;
 }
-document.querySelector("#reset-game").addEventListener("click",reset);
+function beginMatch(side){
+ playerSide=side;game.reset();selected=null;targets=[];announcedCharacterTurn=null;
+ document.querySelector("#side-picker").hidden=true;
+ ui.hint.textContent=side==="w"?"You are Sun. Moon will reply after your moves.":"You are Moon. Sun will make the opening move.";
+ render();
+ if(game.turn()!==playerSide)void playComputerTurn();
+}
+document.querySelector("#reset-game").addEventListener("click",openSidePicker);
+document.querySelectorAll("[data-player-side]").forEach(button=>button.addEventListener("click",()=>beginMatch(button.dataset.playerSide)));
+document.querySelector("#result-new-game").addEventListener("click",openSidePicker);
 
 document.querySelector("#flip-board").addEventListener("click",()=>{flipped=!flipped;camera.position.set(flipped?-8:8,10,flipped?-11:11);controls.target.set(0,.1,0);controls.update();drawFrame()});
 document.querySelector("#camera-home").addEventListener("click",()=>{controls.reset();drawFrame()});
@@ -660,7 +688,7 @@ async function start(){
  startupStage="Loading the Rust/WebAssembly chess engine";
  await init();game=new ChessEngine();
  startupStage="Starting the phone graphics (WebGL 2)";
- initScene();wireExperienceControls();startupStage="Drawing the chessboard";render();
+ initScene();wireExperienceControls();startupStage="Drawing the chessboard";render();openSidePicker();
 }
 start().catch(error=>{
  console.error("Big Bang Chess startup failed during: "+startupStage,error);
