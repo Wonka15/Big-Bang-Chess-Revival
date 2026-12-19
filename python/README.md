@@ -11,7 +11,7 @@ developer and chess-research tools.
 2. In Finder, open the repository's `python` folder.
 3. Double-click `setup.command` once. It creates a private environment in
    `.venv` and installs the small dependency list.
-4. Double-click `demo.command` whenever you want to run the sample.
+4. Double-click `launch.command` whenever you want to open the graphical Python Workshop.
 
 If macOS blocks a script, Control-click it in Finder and choose **Open**.
 Only run scripts from a repository you trust.
@@ -26,14 +26,23 @@ Only run scripts from a repository you trust.
 ## Files
 
 - `setup.command` — one-time setup.
-- `demo.command` — run the example.
+- `launch.command` — open the graphical Python Workshop.
+- `demo.command` — run the original terminal-based example.
+- `tools/control_panel.py` — graphical workshop with sample analysis, PGN file opening, and quick rule checks.
 - `requirements.txt` — Python packages.
 - `tools/analyze_pgn.py` — readable example with comments and simple output.
 
-## Add your own PGN
+## Use the graphical Python Workshop
 
-The demo currently checks a built-in example. Later, we can add a simple
-file-picker so you can choose a saved chess game without typing commands.
+After setup, double-click `launch.command`. The window has three main actions:
+
+- **Analyze sample game** — checks the built-in example.
+- **Open a PGN file…** — choose a chess game from Finder and review its moves.
+- **Run quick checks** — checks a few basic chess rules and reports pass/fail.
+
+The workshop uses Tkinter (normally included with the official python.org macOS
+installer) and `python-chess`. If Python reports that Tkinter is unavailable,
+install a Python distribution that includes Tk support, then run setup again.
 
 ## How Python fits the project
 
