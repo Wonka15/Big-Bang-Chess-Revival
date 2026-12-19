@@ -163,7 +163,7 @@ This is an active community project, not a finished commercial chess platform.
 
 ## Documentation
 
-- [Beginner Developer Guide](docs/BEGINNER_GUIDE.md) — project architecture, language roles, and the green/blue/purple comment convention.
+- [Brand Identity](docs/BRAND_IDENTITY.md) — logo, palette, and visual direction.\n- [Beginner Developer Guide](docs/BEGINNER_GUIDE.md) — project architecture, language roles, and the green/blue/purple comment convention.
 - [Multi-Agent Development Guide](docs/MULTI_AGENT_DEVELOPMENT.md) — how authorized coding agents and LLMs can work with the repository.
 - [Python Workshop](python/README.md) — setup and optional tools.
 - [Blender Workshop](blender/README.md) — generate and edit the low-poly piece collection.
