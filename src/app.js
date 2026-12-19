@@ -102,6 +102,8 @@ let starMaterial=null,starAnimationFrame=0,starClockStart=0;
 // 🟩 ENDGAME SKY: rain falls around Moon while Sun's little orbiting fireballs shed sparks.
 let endgameSkyGroup=null,endgameSkyFrame=0,endgameSkyActive=false,endgameSkyStart=0;
 let moonRainGeometry=null,sunBurstGeometry=null,moonRainPositions=null,sunBurstPositions=null;
+// 🟩 MOOD EFFECTS: show Moon's rain and Sun's victory burst only when Sun has a material lead.
+let moonRainEffect=null,sunVictoryEffect=null;
 const sunOrbitBalls=[];
 function makeEndgameSky(){
  endgameSkyGroup=new THREE.Group();scene.add(endgameSkyGroup);
@@ -114,12 +116,14 @@ function makeEndgameSky(){
  }
  moonRainGeometry=new THREE.BufferGeometry();moonRainGeometry.setAttribute("position",new THREE.BufferAttribute(moonRainPositions,3));
  const rain=new THREE.LineSegments(moonRainGeometry,new THREE.LineBasicMaterial({color:0xa9c8ff,transparent:true,opacity:.62}));
- endgameSkyGroup.add(rain);
+ moonRainEffect=rain;endgameSkyGroup.add(rain);
+ // 🟩 SUN VICTORY GROUP: keep all of Sun's celebration effects together for easy mood control.
+ sunVictoryEffect=new THREE.Group();endgameSkyGroup.add(sunVictoryEffect);
  // Sun's orbit balls: tiny glowing spheres travel around the Sun and release outward sparks.
  const sunCenter=new THREE.Vector3(-2.7,7.5,-2.6);
  for(let i=0;i<5;i++){
   const ball=new THREE.Mesh(new THREE.SphereGeometry(.105,10,8),new THREE.MeshBasicMaterial({color:i%2?0xffd078:0xff8b36}));
-  ball.userData={phase:i*Math.PI*2/5,radius:.95+i*.075};endgameSkyGroup.add(ball);sunOrbitBalls.push(ball);
+  ball.userData={phase:i*Math.PI*2/5,radius:.95+i*.075};sunVictoryEffect.add(ball);sunOrbitBalls.push(ball);
  }
  const sparkCount=115;sunBurstPositions=new Float32Array(sparkCount*3);
  for(let i=0;i<sparkCount;i++){
@@ -129,7 +133,7 @@ function makeEndgameSky(){
   sunBurstPositions[k+2]=sunCenter.z+Math.sin(a)*radius;
  }
  sunBurstGeometry=new THREE.BufferGeometry();sunBurstGeometry.setAttribute("position",new THREE.BufferAttribute(sunBurstPositions,3));
- endgameSkyGroup.add(new THREE.Points(sunBurstGeometry,new THREE.PointsMaterial({color:0xffad48,size:.075,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false})));
+ sunVictoryEffect.add(new THREE.Points(sunBurstGeometry,new THREE.PointsMaterial({color:0xffad48,size:.075,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false})));
  endgameSkyGroup.visible=false;
 }
 function animateEndgameSky(now){
@@ -141,8 +145,8 @@ function animateEndgameSky(now){
   const a=t*.72+ball.userData.phase,r=ball.userData.radius+Math.sin(t*2+ball.userData.phase)*.07;
   ball.position.set(-2.7+Math.cos(a)*r,7.5+Math.sin(a*1.3)*.42,-2.6+Math.sin(a)*r);
  }
- // Recycle rain streaks at the top so the shower never stops.
- for(let i=0;i<moonRainPositions.length;i+=6){
+ // Recycle rain only while Moon is behind; hidden effects do not spend time updating.
+ if(moonRainEffect?.visible)for(let i=0;i<moonRainPositions.length;i+=6){
   moonRainPositions[i+1]-=.075;moonRainPositions[i+4]-=.075;
   if(moonRainPositions[i+1]<3.6){
    const x=THREE.MathUtils.randFloat(1.4,4.4),z=THREE.MathUtils.randFloat(.2,5.2),y=THREE.MathUtils.randFloat(8.2,11);
@@ -150,23 +154,31 @@ function animateEndgameSky(now){
    moonRainPositions[i+3]=x-.055;moonRainPositions[i+4]=y-.32;moonRainPositions[i+5]=z;
   }
  }
- moonRainGeometry.attributes.position.needsUpdate=true;
- // Sparks expand from the Sun's orbit, then loop back for another soft burst.
- for(let i=0;i<sunBurstPositions.length;i+=3){
+ if(moonRainEffect?.visible)moonRainGeometry.attributes.position.needsUpdate=true;
+ // Sparks expand from the Sun's orbit only while Sun has the material lead.
+ if(sunVictoryEffect?.visible)for(let i=0;i<sunBurstPositions.length;i+=3){
   const k=i/3,a=k*2.39996+t*.13,cycle=((k*.618+t*.42)%1),r=.25+cycle*1.05;
   sunBurstPositions[i]=-2.7+Math.cos(a)*r;
   sunBurstPositions[i+1]=7.5+Math.sin(a*1.7)*r*.72;
   sunBurstPositions[i+2]=-2.6+Math.sin(a)*r;
  }
- sunBurstGeometry.attributes.position.needsUpdate=true;
+ if(sunVictoryEffect?.visible)sunBurstGeometry.attributes.position.needsUpdate=true;
  drawFrame();endgameSkyFrame=requestAnimationFrame(animateEndgameSky);
 }
-function setEndgameSkyActive(active){
+function setEndgameSkyActive(active,advantage=0){
  if(!endgameSkyGroup)return;
- if(endgameSkyActive===active)return;
+ // 🟩 MATERIAL MOOD: advantage is Black/Moon material minus White/Sun material.
+ // A negative score means Sun is ahead, so Moon's rain and Sun's celebration appear together.
  endgameSkyActive=active;endgameSkyGroup.visible=active;
- if(active){endgameSkyStart=0;endgameSkyFrame=requestAnimationFrame(animateEndgameSky)}
- else{if(endgameSkyFrame)cancelAnimationFrame(endgameSkyFrame);endgameSkyFrame=0;drawFrame()}
+ const sunIsWinning=advantage<=-2;
+ if(moonRainEffect)moonRainEffect.visible=active&&sunIsWinning;
+ if(sunVictoryEffect)sunVictoryEffect.visible=active&&sunIsWinning;
+ if(active){
+  if(!endgameSkyFrame){endgameSkyStart=0;endgameSkyFrame=requestAnimationFrame(animateEndgameSky)}
+ }else{
+  if(endgameSkyFrame)cancelAnimationFrame(endgameSkyFrame);
+  endgameSkyFrame=0;drawFrame();
+ }
 }
 function makeStars(){
  const count=850,positions=new Float32Array(count*3),phases=new Float32Array(count),strengths=new Float32Array(count);
@@ -420,8 +432,8 @@ function getMatchMood(){
  }
  const totalPieces=pieces.w+pieces.b;
  const endgame=totalPieces<=10||game.moveCount()>=30;
- setEndgameSkyActive(endgame);
  const advantage=material.b-material.w;
+ setEndgameSkyActive(endgame,advantage);
  return {endgame,advantage,totalPieces};
 }
 function characterMoodGroup(side,phase){
