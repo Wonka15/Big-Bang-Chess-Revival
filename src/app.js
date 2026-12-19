@@ -417,7 +417,7 @@ async function playMoonTurn(){
  const moved=game.computerMove();
  if(moved){
   const after=game.moveHistory(),last=after[after.length-1];
-  renderPieces();renderMarkers();renderUI();
+  renderPieces();renderMarkers();
   const [replyTitle,replyLine]=saySomething("moonReply");
   ui.turn.textContent=replyTitle;ui.hint.textContent=replyLine+" ("+last.slice(0,2).toUpperCase()+" → "+last.slice(2,4).toUpperCase()+")";
   await animatePieceFrom(last.slice(0,2),last.slice(2,4));
