@@ -255,7 +255,7 @@ function renderUI(){
  ui.status.textContent=status==="checkmate"?"Checkmate":status==="stalemate"?"Stalemate":game.isCheck()?"Check!":(white?"White":"Black")+" to move";
  ui.count.textContent="MOVE "+String(count).padStart(2,"0");
  ui.sun.textContent=white?"YOUR TURN":"WAITING";ui.sun.classList.toggle("active",white);
- ui.moon.textContent=white?"WAITING":"YOUR TURN";ui.moon.classList.toggle("active",!white);
+ ui.moon.textContent=white?"HIBERNATING":"YOUR TURN";ui.moon.classList.toggle("active",!white);
  const history=game.moveHistory();ui.moves.innerHTML="";
  if(!history.length){const li=document.createElement("li");li.className="empty";li.textContent="The first move is yours.";ui.moves.append(li)}
  for(let i=0;i<history.length;i+=2){const li=document.createElement("li");li.textContent=(i/2+1)+". "+history[i].slice(0,2)+" → "+history[i].slice(2,4)+(history[i+1]?"     "+history[i+1].slice(0,2)+" → "+history[i+1].slice(2,4):"");ui.moves.append(li)}
@@ -265,13 +265,23 @@ function renderUI(){
 function render(){renderPieces();renderMarkers();renderUI();drawFrame()}
 // 🟩 CAMERA TRANSITION: smoothly orbit to the other player's side.
 // 🟪 TIP: Smoothstep easing avoids a sudden camera snap on phones and desktops.
-function animateCameraTo(destination,duration=1900){
+function animateCameraTo(destination,duration=2500){
  return new Promise(resolve=>{
-  const start=camera.position.clone(),end=destination.clone(),began=performance.now();
+  const target=controls.target.clone();
+  const startOffset=camera.position.clone().sub(target);
+  const endOffset=destination.clone().sub(target);
+  const began=performance.now();
   const tick=now=>{
-   const raw=Math.min(1,(now-began)/duration),t=raw*raw*(3-2*raw);
-   camera.position.lerpVectors(start,end,t);camera.lookAt(controls.target);controls.update();drawFrame();
-   if(raw<1)requestAnimationFrame(tick);else resolve();
+   const raw=Math.min(1,(now-began)/duration);
+   // 🟩 CINEMATIC ORBIT: rotate around the board instead of cutting straight through it.
+   // 🟪 TIP: The gentle lift and ease-in/ease-out make the Moon's reveal feel deliberate.
+   const eased=raw<.5?4*raw*raw*raw:1-Math.pow(-2*raw+2,3)/2;
+   const orbit=startOffset.clone().applyAxisAngle(new THREE.Vector3(0,1,0),Math.PI*eased);
+   const arc=Math.sin(Math.PI*eased)*1.05;
+   camera.position.copy(target).add(orbit);
+   camera.position.y+=arc;
+   camera.lookAt(target);controls.update();drawFrame();
+   if(raw<1)requestAnimationFrame(tick);else{camera.position.copy(destination);camera.lookAt(target);controls.update();drawFrame();resolve()}
   };
   requestAnimationFrame(tick);
  });
@@ -298,13 +308,17 @@ async function playMoonTurn(){
  const sequence=++turnSequence;turnTransition=true;selected=null;targets=[];
  controls.enabled=false;
  whiteCameraPosition=camera.position.clone();
- ui.turn.textContent="MOON AWAKENS";ui.status.textContent="The board turns toward the Moon…";
- ui.hint.textContent="The cosmos turns. Moon is preparing its move…";
+ ui.turn.textContent="MOON WAKING UP";ui.status.textContent="The Moon stirs in its sleep…";
+ ui.moon.textContent="WAKING UP";ui.hint.textContent="A little cosmic stretch… the Moon is waking from hibernation.";
  await animateCameraTo(new THREE.Vector3(-whiteCameraPosition.x,whiteCameraPosition.y,-whiteCameraPosition.z));
  if(sequence!==turnSequence)return;
+ ui.turn.textContent="MOON IS PUZZLED";ui.status.textContent="Hmm… what is Sun planning?";
+ ui.moon.textContent="PUZZLED";ui.hint.textContent="Moon is rubbing its sleepy eyes and puzzling over your move…";
+ await new Promise(resolve=>setTimeout(resolve,850));
+ if(sequence!==turnSequence)return;
  ui.turn.textContent="MOON THINKING";ui.status.textContent="Moon is considering its move…";
- ui.hint.textContent="Moon is studying the position…";
- await new Promise(resolve=>setTimeout(resolve,1150));
+ ui.moon.textContent="THINKING";ui.hint.textContent="The Moon studies the stars and considers its reply…";
+ await new Promise(resolve=>setTimeout(resolve,1250));
  if(sequence!==turnSequence)return;
  const moved=game.computerMove();
  if(moved){
@@ -315,7 +329,7 @@ async function playMoonTurn(){
  }else render();
  if(sequence!==turnSequence)return;
  await new Promise(resolve=>setTimeout(resolve,300));
- if(whiteCameraPosition)await animateCameraTo(whiteCameraPosition,1900);
+ if(whiteCameraPosition)await animateCameraTo(whiteCameraPosition,2500);
  if(sequence!==turnSequence)return;
  whiteCameraPosition=null;turnTransition=false;controls.enabled=true;render();
 }
