@@ -41,6 +41,28 @@ Open `http://localhost:8000`.
 
 The Rust engine enforces legal chess moves and handles check, checkmate, and stalemate. The move journal currently displays coordinate notation, and pawn promotion defaults to a queen. Draw claims, repetition tracking, the 50-move rule, and a promotion chooser are follow-up work.
 
+## Native macOS app
+
+The project includes a Tauri 2 desktop-app shell in `src-tauri/`. It packages the same interface and Rust/WebAssembly chess engine as a native macOS application.
+
+### Downloadable Mac installers
+
+The release workflow builds two separate disk images:
+
+- **Intel Mac:** `x86_64-apple-darwin`
+- **Apple Silicon Mac:** `aarch64-apple-darwin`
+
+To create a public release with both DMGs, push a version tag such as:
+
+```sh
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+GitHub Actions builds each architecture on a matching macOS runner, then attaches both DMG files to the GitHub Release. The workflow can also be run manually from the Actions tab to test builds; manual runs upload temporary workflow artifacts rather than publishing a release.
+
+The initial builds are unsigned and not notarized. macOS may warn when opening them. A Developer ID certificate and Apple notarization credentials are required for a smoother Gatekeeper experience. See [the desktop build notes](src-tauri/README.md).
+
 ## Rattle verification research
 
 See [verification/rattle/README.md](verification/rattle/README.md). Rattle is being investigated for small rule invariants and formal contracts, not shipped as part of the browser engine.
