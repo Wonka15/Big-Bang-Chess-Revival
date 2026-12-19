@@ -14,7 +14,9 @@ let boardGroup,pieceGroup,markerGroup,stars;
 let selected=null,targets=[],flipped=false,lastTap=0;
 
 const squareSize=1,boardY=.18;
-const pieceMeshes=new Map();\nconst piecePrototypeCache=new Map();\nlet boardMaterials;\nfunction drawFrame(){if(renderer&&scene&&camera)renderer.render(scene,camera)}
+const pieceMeshes=new Map();
+const piecePrototypeCache=new Map();
+function drawFrame(){if(renderer&&scene&&camera)renderer.render(scene,camera)}
 const colors={sun:0xf4c56f,moon:0x9da9e9};
 const pieceNames={k:"King",q:"Queen",r:"Rook",b:"Bishop",n:"Knight",p:"Pawn"};
 
@@ -63,13 +65,16 @@ function knight(material){
  const ear2=ear.clone();ear2.position.x=.09;g.add(ear2);return g;
 }
 function buildPiece(type,color){
+ const cacheKey=type+":"+color;
+ if(piecePrototypeCache.has(cacheKey))return piecePrototypeCache.get(cacheKey).clone(true);
  const mat=makeMaterial(color=== "w"?0xf2e7ce:0x424c72,color==="w"?.45:.65,color==="w"?.26:.3,color==="w"?0x47301a:0x151a3b);
  const p=type[1];let g;
  if(p==="p")g=pawn(mat);else if(p==="r")g=rook(mat);else if(p==="n")g=knight(mat);else if(p==="b")g=bishop(mat);else if(p==="q")g=queen(mat);else g=king(mat);
  g.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
  const ring=new THREE.Mesh(new THREE.TorusGeometry(.31,.018,8,40),makeMaterial(color==="w"?0xf5c66f:0xaeb9fa,.6,.25,color==="w"?0x9b5e1b:0x424a9b));
  ring.rotation.x=Math.PI/2;ring.position.y=.025;g.add(ring);
- return g;
+ piecePrototypeCache.set(cacheKey,g);
+ return g.clone(true);
 }
 function coord(square){const file=square.charCodeAt(0)-97,rank=Number(square[1])-1;return {x:(file-3.5)*squareSize,z:(3.5-rank)*squareSize};}
 function squareAt(x,z){const file=Math.round(x/squareSize+3.5),rank=Math.round(3.5-z/squareSize);if(file<0||file>7||rank<0||rank>7)return null;return String.fromCharCode(97+file)+rank;}
@@ -78,9 +83,11 @@ function makeBoard(){
  const base=new THREE.Mesh(new THREE.BoxGeometry(8.45,.32,8.45),makeMaterial(0x151b2b,.65,.32));base.position.y=0;base.receiveShadow=true;base.castShadow=true;boardGroup.add(base);
  const edge=new THREE.Mesh(new THREE.BoxGeometry(8.55,.1,8.55),makeMaterial(0x9d744b,.72,.26,0x241407));edge.position.y=-.17;boardGroup.add(edge);
  const light=makeMaterial(0xc9bda6,.18,.45),dark=makeMaterial(0x454c70,.32,.38);
- for(let r=0;r<8;r++)for(let f=0;f<8;f++){
-  const tile=new THREE.Mesh(new THREE.BoxGeometry(.995,.07,.995),(r+f)%2===0?light:dark);
-  tile.position.set((f-3.5),boardY,(3.5-r));tile.receiveShadow=true;tile.userData.square=String.fromCharCode(97+f)+(8-r);boardGroup.add(tile);
+ const tileGeometry=new THREE.BoxGeometry(.995,.07,.995);
+ for(const [material,parity] of [[light,0],[dark,1]]){
+  const tiles=new THREE.InstancedMesh(tileGeometry,material,32),dummy=new THREE.Object3D();let index=0;
+  for(let r=0;r<8;r++)for(let f=0;f<8;f++){if((r+f)%2!==parity)continue;dummy.position.set(f-3.5,boardY,3.5-r);dummy.updateMatrix();tiles.setMatrixAt(index++,dummy.matrix)}
+  tiles.instanceMatrix.needsUpdate=true;boardGroup.add(tiles);
  }
  const rim=new THREE.Mesh(new THREE.BoxGeometry(8.65,.06,8.65),makeMaterial(0x8d6a4b,.8,.25));rim.position.y=-.22;boardGroup.add(rim);
 }
@@ -99,8 +106,10 @@ function makeBackdrop(){
 function initScene(){
  scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x0b1223,.018);
  camera=new THREE.PerspectiveCamera(38,1,.1,100);camera.position.set(8,10,11);
- renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:"high-performance"});
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ const compact=matchMedia("(max-width: 850px)").matches;
+ renderer=new THREE.WebGLRenderer({antialias:!compact,alpha:true,powerPreference:"high-performance"});
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,compact?1.35:1.6));
+ renderer.shadowMap.enabled=false;
  renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
  host.innerHTML="";host.append(renderer.domElement);
  controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.075;controls.minDistance=7;controls.maxDistance=19;controls.maxPolarAngle=Math.PI*.48;controls.target.set(0,.1,0);controls.enablePan=false;
@@ -111,6 +120,7 @@ function initScene(){
  raycaster=new THREE.Raycaster();pointer=new THREE.Vector2();
  const resize=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)};
  new ResizeObserver(resize).observe(host);resize();
+ controls.addEventListener("change",drawFrame);
  renderer.domElement.addEventListener("pointerup",onBoardPointer);
  renderer.domElement.addEventListener("dblclick",e=>{e.preventDefault();controls.reset()});
  controls.update();drawFrame();
@@ -160,14 +170,14 @@ function onBoardPointer(event){
  }
  if(piece&&piece[0]===side){selected=square;targets=Array.from(game.legalMovesFrom(square));ui.hint.textContent="Choose a glowing destination. Captures are marked in warm light."}
  else{selected=null;targets=[];ui.hint.textContent="Select one of your pieces to see its legal moves."}
- renderMarkers();
+ renderMarkers();drawFrame();
 }
 function reset(){game.reset();selected=null;targets=[];ui.hint.textContent="A new cosmic match. Sun moves first.";render()}
 document.querySelector("#reset-game").addEventListener("click",reset);
 
-document.querySelector("#flip-board").addEventListener("click",()=>{flipped=!flipped;camera.position.set(8,10,11).multiplyScalar(flipped?-1:1);controls.target.set(0,.1,0);controls.update()});
-document.querySelector("#camera-home").addEventListener("click",()=>controls.reset();drawFrame());
-document.querySelector("#flip-view").addEventListener("click",()=>{camera.position.set(-camera.position.x,camera.position.y,-camera.position.z);controls.update()});
+document.querySelector("#flip-board").addEventListener("click",()=>{flipped=!flipped;camera.position.set(8,10,11).multiplyScalar(flipped?-1:1);controls.target.set(0,.1,0);controls.update();drawFrame()});
+document.querySelector("#camera-home").addEventListener("click",()=>{controls.reset();drawFrame()});
+document.querySelector("#flip-view").addEventListener("click",()=>{camera.position.set(-camera.position.x,camera.position.y,-camera.position.z);controls.update();drawFrame()});
 async function start(){
  await init();game=new ChessEngine();initScene();render();
 }
