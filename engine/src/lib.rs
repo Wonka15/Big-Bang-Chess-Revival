@@ -3,6 +3,8 @@ use js_sys::Array;
 use std::str::FromStr;
 use wasm_bindgen::prelude::*;
 
+// 🟩 ENGINE RULE: Rust owns chess legality. JavaScript only asks for the result.
+
 #[wasm_bindgen]
 pub struct ChessEngine {
     board: Board,
@@ -37,6 +39,8 @@ impl ChessEngine {
     }
 
     #[wasm_bindgen(js_name = legalMovesFrom)]
+    // 🟩 Return only legal destinations for the selected piece.
+    // 🟪 TIP: MoveGen is the chess crate's legal-move iterator.
     pub fn legal_moves_from(&self, square_name: &str) -> Array {
         let result = Array::new();
         let Ok(square) = Square::from_str(square_name) else { return result; };
