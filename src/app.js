@@ -63,11 +63,11 @@ function makeBoard(){
 }
 // 🟩 DISTANT STARFIELD: each tiny star has its own phase and gentle twinkle speed.
 // 🟪 TIP: The shader animates 850 points together in one draw call to keep it light on phones.
-let starMaterial=null,starAnimationFrame=0,starClockStart=0;
+let starMaterial=null;
 // 🟩 LIVING SKY: the sky follows the score all match long. Whoever is ahead celebrates, and Moon gets rained on when
 // Sun leads. "Want" is where the mood is heading; "Mood" glides there, so a quick trade never makes the sky jump.
 // 🟪 TIP: moods go from 0 (level game) to 1 (a lead of 10 points or more). A pawn is 1 point, a queen is 9.
-let skyGroup=null,skyFrame=0,skyStart=0,skyLast=0;
+let skyGroup=null,sunRays=null;
 let sunMood=0,moonMood=0,sunWant=0,moonWant=0,haloWhiteTurn=true;
 const shootingStars=[];
 let moonRainGeometry=null,sunBurstGeometry=null,moonRainPositions=null,sunBurstPositions=null;
@@ -117,12 +117,10 @@ function moodFromLead(lead){return lead<1?0:THREE.MathUtils.clamp(.14+(lead-1)*.
 // 🟩 Called after every move. advantage is Moon's points minus Sun's, so a negative number means Sun is ahead.
 function setSkyMood(advantage){
  sunWant=moodFromLead(-advantage);moonWant=moodFromLead(advantage);
- if(!skyFrame&&(sunWant||moonWant||sunMood||moonMood)){skyLast=0;skyFrame=requestAnimationFrame(animateSky)}
+ if(!sceneFrame)wakeScene();
 }
-function animateSky(now){
- if(!skyStart)skyStart=now;
- // "beat" is 1 on a 60 Hz screen and .5 on a 120 Hz one, so the weather moves at the same speed everywhere.
- const t=(now-skyStart)*.001,beat=skyLast?Math.min(3,(now-skyLast)*.06):1;skyLast=now;
+// 🟩 Moves the sky forward. t is seconds since the start, and beat is how much of a 60 Hz frame has passed.
+function animateSky(t,beat){
  const glide=Math.min(1,.035*beat);
  sunMood+=(sunWant-sunMood)*glide;moonMood+=(moonWant-moonMood)*glide;
  if(!sunWant&&sunMood<.01)sunMood=0;
@@ -132,9 +130,7 @@ function animateSky(now){
  moonDisc.material.color.set(0xc1c8ed).lerp(moonDarkColor,sunMood);
  moonDisc.material.emissive.set(0x454c8d).lerp(moonDarkEmissive,sunMood);
  moonDisc.material.emissiveIntensity=THREE.MathUtils.lerp(.8,.12,sunMood);
- updateHalos();
- if(!starAnimationFrame)drawFrame(); // The starfield already redraws the scene every frame when it is on.
- skyFrame=sunMood||moonMood||sunWant||moonWant?requestAnimationFrame(animateSky):0; // Rests when the game is level.
+ moveSunAndMoon(t);updateHalos(t);
 }
 // 🟩 SUN IS AHEAD: fireballs circle him and sparks fly out. A bigger lead means more of both.
 function moveSunSparks(t){
@@ -188,11 +184,19 @@ function moveShootingStars(t){
   streak.material.opacity=Math.sin(trip*Math.PI);
  });
 }
+// 🟩 The side to move floats gently up and down, and Sun's rays turn slowly. This never stops, even at an even score.
+function moveSunAndMoon(t){
+ const lift=performanceSettings.glow?Math.sin(t*1.3)*.09:0;
+ sunDisc.position.y=sunDisc.userData.homeY+(haloWhiteTurn?lift:0);
+ moonDisc.position.y=moonDisc.userData.homeY+(haloWhiteTurn?0:lift);
+ sunRays.quaternion.copy(camera.quaternion);sunRays.rotateZ(t*.35); // Always face the player.
+ const stretch=1+Math.sin(t*2.6)*.05;sunRays.scale.set(stretch,stretch,1);
+}
 // 🟩 A halo shows on its own side's turn. Moon also keeps hers while she is ahead. Both grow with the lead.
-function updateHalos(){
- const glow=performanceSettings.glow;
- sunHalo.visible=glow&&haloWhiteTurn;sunHalo.scale.setScalar(5.2*(1+sunMood*.45));
- moonHalo.visible=glow&&(!haloWhiteTurn||moonMood>0);moonHalo.scale.setScalar(3.8*(1+moonMood*.75));
+function updateHalos(t=sceneTime){
+ const glow=performanceSettings.glow,breath=1+Math.sin(t*1.9)*.09;
+ sunHalo.visible=glow&&haloWhiteTurn;sunHalo.scale.setScalar(5.2*breath*(1+sunMood*.45));sunRays.visible=sunHalo.visible;
+ moonHalo.visible=glow&&(!haloWhiteTurn||moonMood>0);moonHalo.scale.setScalar(3.8*breath*(1+moonMood*.75));
  moonHalo.material.opacity=haloWhiteTurn?Math.min(1,moonMood*2.5):1;
 }
 function makeStars(){
@@ -226,21 +230,32 @@ function makeStars(){
  });
  starfield=new THREE.Points(geo,starMaterial);scene.add(starfield);
 }
-function animateStars(now){
- if(!performanceSettings.stars||!starMaterial||!renderer)return;
- if(!starClockStart)starClockStart=now;
- starMaterial.uniforms.uTime.value=(now-starClockStart)*0.001;
+// 🟩 THE ONE ANIMATION LOOP: everything in the sky moves from here, and this is the only place that redraws it.
+// 🟦 HOW IT CONNECTS: wakeScene() starts it. It rests only when stars and glow are both off and the score is level.
+// 🟪 TIP: if the sky ever looks frozen, start here. The next frame is booked first, so one bad frame can't stop it.
+let sceneFrame=0,sceneTime=0,sceneLast=0,skippedFrame=false;
+function sceneIsBusy(){return performanceSettings.stars||performanceSettings.glow||sunWant||moonWant||sunMood||moonMood}
+function animateScene(now){
+ sceneFrame=sceneIsBusy()?requestAnimationFrame(animateScene):0;
+ // Eco draws every other frame, which saves battery and still looks smooth.
+ skippedFrame=performanceSettings.mode==="eco"&&!skippedFrame&&sceneFrame!==0;
+ if(skippedFrame)return;
+ // "beat" is 1 on a 60 Hz screen and .5 on a 120 Hz one, so the sky moves at the same speed everywhere.
+ const passed=sceneLast?Math.min(50,Math.max(0,now-sceneLast)):16;sceneLast=now;sceneTime+=passed*.001;
+ if(starMaterial)starMaterial.uniforms.uTime.value=sceneTime;
+ animateSky(sceneTime,passed*.06);
  drawFrame();
- starAnimationFrame=requestAnimationFrame(animateStars);
 }
-function startStarTwinkle(){
- if(!performanceSettings.stars||starAnimationFrame)return;
- starClockStart=0;starAnimationFrame=requestAnimationFrame(animateStars);
+// 🟩 Starts the loop again from scratch, even if the phone silently dropped the old one.
+function wakeScene(){
+ if(!renderer||!skyGroup)return;
+ cancelAnimationFrame(sceneFrame);sceneLast=0;skippedFrame=false;
+ sceneFrame=requestAnimationFrame(animateScene);
 }
-function stopStarTwinkle(){
- if(starAnimationFrame)cancelAnimationFrame(starAnimationFrame);
- starAnimationFrame=0;
-}
+// Phones stop animations when you switch apps or lock the screen, so start again on the way back.
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)wakeScene()});
+window.addEventListener("pageshow",wakeScene);
+window.addEventListener("focus",wakeScene);
 
 // 🟪 TIP: SUN_POOL is how strongly Sun lights its own half of the board on its turn.
 const SUN_POOL=150;
@@ -270,12 +285,22 @@ function makeHalo(color,size){
  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(canvas),color,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
  halo.scale.setScalar(size);return halo;
 }
+// 🟩 SUN RAYS: ten low-poly points around the Sun, long and short by turns.
+function makeSunRays(){
+ const rays=new THREE.Group(),color=new THREE.MeshBasicMaterial({color:0xffb347});
+ for(let i=0;i<10;i++){
+  const long=i%2===0,shape=new THREE.ConeGeometry(.1,long?.34:.2,4);
+  shape.translate(0,long?.92:.85,0);shape.rotateZ(i*Math.PI/5);rays.add(new THREE.Mesh(shape,color));
+ }
+ return rays;
+}
 // 🟩 SUN AND MOON POSITIONS: each hangs above its own half of the board. The one on your side is closer to you, so it
 // has to hang higher and nearer the middle to stay on the screen.
 function placeSunAndMoon(side){
  const near=[1.75,6.35,1.3],far=[3.1,3.9,3];
  const [sunX,sunY,sunZ]=side==="w"?near:far,[moonX,moonY,moonZ]=side==="w"?far:near;
  sunDisc.position.set(-sunX,sunY,-sunZ);moonDisc.position.set(moonX,moonY,moonZ);
+ sunDisc.userData.homeY=sunY;moonDisc.userData.homeY=moonY;
  // The closer one is drawn smaller, so both look about the same size.
  sunDisc.scale.setScalar(side==="w"?.62:1);moonDisc.scale.setScalar(side==="w"?1:.7);
  placeSunEffect();
@@ -288,6 +313,7 @@ function placeSunEffect(){
 }
 function makeBackdrop(){
  sunDisc=new THREE.Mesh(new THREE.SphereGeometry(.62,32,24),new THREE.MeshBasicMaterial({color:0xffc66e}));sunDisc.position.set(-2.7,7.5,-2.6);scene.add(sunDisc);sunHalo=makeHalo(0xffa733,5.2);sunDisc.add(sunHalo);
+ sunRays=makeSunRays();sunDisc.add(sunRays);
  sunBackdropGlow=new THREE.PointLight(0xffa52f,16,24);sunBackdropGlow.position.copy(sunDisc.position);scene.add(sunBackdropGlow);
  moonDisc=new THREE.Mesh(new THREE.SphereGeometry(.52,32,24),new THREE.MeshStandardMaterial({color:0xc1c8ed,emissive:0x454c8d,emissiveIntensity:.8,roughness:.7}));
  moonDisc.position.set(2.7,7.5,2.6);scene.add(moonDisc);moonHalo=makeHalo(0x8fa2ff,3.8);moonDisc.add(moonHalo);
@@ -335,7 +361,8 @@ function initScene(){
  // 🟩 BOARD TAP: let the browser synthesize click after a completed tap.
  // OrbitControls owns pointer drags for camera rotation; clicks select/move pieces.
  // 🟪 TIP: This avoids pointer-capture differences between Android, iOS and desktop.
- renderer.domElement.addEventListener("click",event=>onBoardPointer(event),true);
+ renderer.domElement.addEventListener("click",event=>{wakeScene();onBoardPointer(event)},true);
+ renderer.domElement.addEventListener("webglcontextrestored",wakeScene);
  renderer.domElement.addEventListener("dblclick",e=>{e.preventDefault();controls.reset()});
  controls.update();drawFrame();
 }
@@ -699,7 +726,7 @@ function applyPerformanceMode(mode){
 }
 function applySceneToggles(){
  if(starfield)starfield.visible=performanceSettings.stars;
- if(performanceSettings.stars)startStarTwinkle();else stopStarTwinkle();
+ wakeScene();
  const glow=performanceSettings.glow;
  updateTurnLighting(game?.turn()==="w");
  const sb=document.querySelector('#stars-toggle'),gb=document.querySelector('#glow-toggle');

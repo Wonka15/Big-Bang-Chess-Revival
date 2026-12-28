@@ -42,6 +42,9 @@ for(const [level,width,height] of [["easy",390,844],["medium",1200,900],["hard",
  await page.waitForTimeout(500);
  const canvas=page.locator("#scene canvas");
  await canvas.scrollIntoViewIfNeeded();
+ // The sky must move, even at an even score with the stars off.
+ const before=await canvas.screenshot();await page.waitForTimeout(600);
+ if(before.equals(await canvas.screenshot()))errors.push(level+": the sky is frozen");
  for(const [move,from,to] of [[1,"e2","e4"],[2,"g1","f3"]]){
   const box=await canvas.boundingBox();
   for(const square of [from,to]){const spot=squarePosition(square,box);await page.mouse.click(spot.x,spot.y);await page.waitForTimeout(200)}
