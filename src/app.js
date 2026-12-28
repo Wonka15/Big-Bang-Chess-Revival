@@ -342,7 +342,7 @@ function renderMarkers(){
   markerGroup.add(edge);
  };
  if(selected)addZone(selected,0xffd36f,.3);
- for(const s of targets){const piece=game.piece_at(s);addZone(s,piece?0xff9869:0x55e6bd,piece?.22:.2)}
+ for(const s of targets){const piece=game.piece_at(s);addZone(s,piece?0xff6a3d:0x22d6a0,.55)}
 }
 // 🟩 CHARACTER VOICES: Sun and Moon have rotating lines, not static side labels.
  // 🟪 TIP: Add new entries to these lists to give each cosmic character more personality.
