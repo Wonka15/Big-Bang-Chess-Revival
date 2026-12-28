@@ -29,7 +29,7 @@ impl Level {
     fn settings(self) -> Settings {
         match self {
             Level::Easy => Settings { depth: 1, nodes: 5_000, margin: 90 },
-            Level::Medium => Settings { depth: 2, nodes: 40_000, margin: 25 },
+            Level::Medium => Settings { depth: 2, nodes: 40_000, margin: 15 },
             Level::Hard => Settings { depth: 6, nodes: 200_000, margin: 8 },
         }
     }
@@ -209,7 +209,7 @@ fn place(piece: Piece, square: Square, color: Color, endgame: bool) -> i32 {
     let center = 6 - from_center(square); // 6 in the middle of the board, 0 in the corners.
     match piece {
         Piece::Pawn if endgame => forward * forward * 3,
-        Piece::Pawn => forward * 3 + if (3..=4).contains(&file) { forward.min(4) * 7 } else { 0 },
+        Piece::Pawn => forward * 3 + if (3..=4).contains(&file) { (forward.min(3) - 1) * 16 } else { 0 },
         Piece::Knight => center * 8 - 30,
         Piece::Bishop => center * 4 - if forward == 0 { 15 } else { 0 },
         Piece::Rook => if forward == 6 { 20 } else if (3..=4).contains(&file) { 6 } else { 0 },
@@ -293,6 +293,7 @@ mod tests {
         openings.dedup();
         println!("openings: {openings:?}");
         assert!(openings.len() > 1);
+        assert!(!openings.contains(&"a2a3".to_string()), "Medium should fight for the center");
     }
 
     #[test]
@@ -309,8 +310,9 @@ mod tests {
 
     #[test]
     fn hard_finishes_a_queen_endgame() {
-        let mut board = Board::from_str("8/8/8/4k3/8/8/8/Q3K3 w - - 0 1").unwrap();
+        let mut board = Board::from_str("8/8/8/4k3/8/8/8/1Q2K3 w - - 0 1").unwrap();
         let mut seen = vec![board.get_hash()];
+        // 40 moves each is well inside the 50-move rule.
         for _ in 0..80 {
             let Some(mv) = choose_move(&board, Level::Hard, 1, &seen) else { break };
             board = board.make_move_new(mv);
