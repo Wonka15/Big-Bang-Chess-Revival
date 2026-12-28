@@ -17,8 +17,8 @@ const address="http://localhost:"+server.address().port;
 
 // Where a square appears on the canvas. This repeats the math of setHomeView() in src/app.js, from Sun's side.
 function squarePosition(square,box){
- const aspect=box.width/box.height,distance=Math.min(21,Math.max(15,15/Math.min(1,aspect)));
- const eye=[0,distance*.72,-distance*.7],aim=[0,.1,0];
+ const aspect=box.width/box.height,distance=Math.min(21,Math.max(16.8,15/Math.min(1,aspect)));
+ const eye=[0,distance*.72,-distance*.7],aim=[0,.75,0];
  const minus=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
  const unit=a=>a.map(v=>v/Math.hypot(...a));

@@ -14,7 +14,7 @@ const ui={
 let game,scene,camera,renderer,controls,raycaster,pointer;
 let boardGroup,pieceGroup,markerGroup,starfield,resizeScene;
 // 🟩 TURN LIGHTS: these lights follow the Sun side / Moon side turn.
-let sunTurnLight,moonTurnLight,sunBackdropGlow,moonBackdropGlow,sunDisc,moonDisc,skyGroup;
+let sunTurnLight,moonTurnLight,sunBackdropGlow,moonBackdropGlow,sunDisc,moonDisc,sunHalo,moonHalo;
 // 🟩 MOON ECLIPSE: reusable colors let Moon darken smoothly as her material disadvantage grows.
 let moonRainMaterial,moonDarkColor,moonDarkEmissive;
 let ambientLight,sunKeyLight,moonFillLight;
@@ -71,7 +71,7 @@ let moonRainGeometry=null,sunBurstGeometry=null,moonRainPositions=null,sunBurstP
 let moonRainEffect=null,sunVictoryEffect=null,sunSparkMaterial=null;
 const sunOrbitBalls=[];
 function makeEndgameSky(){
- endgameSkyGroup=new THREE.Group();skyGroup.add(endgameSkyGroup);
+ endgameSkyGroup=new THREE.Group();scene.add(endgameSkyGroup);
  // Moon rain: fine blue-white streaks falling in a curtain around her side of the sky.
  const rainCount=150;moonRainPositions=new Float32Array(rainCount*6);
  for(let i=0;i<rainCount;i++){
@@ -155,7 +155,8 @@ function setEndgameSkyActive(active,advantage=0){
  if(moonRainEffect)moonRainEffect.visible=active&&moonIsLosing;
  if(sunVictoryEffect){
   sunVictoryEffect.visible=active&&sunIsWinning;
-  sunVictoryEffect.scale.setScalar(1+strength*.65);
+  sunVictoryEffect.scale.setScalar((1+strength*.65)*sunDisc.scale.x);
+  placeSunEffect();
  }
  if(sunSparkMaterial){
   sunSparkMaterial.opacity=.45+strength*.5;
@@ -215,14 +216,18 @@ function stopStarTwinkle(){
  starAnimationFrame=0;
 }
 
+// 🟪 TIP: SUN_POOL is how strongly Sun lights its own half of the board on its turn.
+const SUN_POOL=150;
 // 🟩 TURN-BASED CELESTIAL LIGHTING: only the active side gets its full-color glow.
 // 🟪 TIP: Sun's disc is also muted on Moon's turn; changing lights alone would leave it bright yellow.
 function updateTurnLighting(whiteTurn=game?.turn()==="w"){
  const glow=performanceSettings.glow;
  if(sunBackdropGlow)sunBackdropGlow.intensity=whiteTurn&&glow?16:0;
- if(sunTurnLight)sunTurnLight.intensity=whiteTurn&&glow?3.1:0;
- if(sunKeyLight)sunKeyLight.intensity=whiteTurn?2.4:.9;
- if(ambientLight)ambientLight.intensity=whiteTurn?2.1:1.7; // Night stays bright enough to read every piece.
+ if(sunTurnLight)sunTurnLight.intensity=whiteTurn&&glow?SUN_POOL:0;
+ if(sunHalo)sunHalo.visible=whiteTurn&&glow;
+ if(moonHalo)moonHalo.visible=!whiteTurn&&glow;
+ if(sunKeyLight)sunKeyLight.intensity=whiteTurn?1.3:.9;
+ if(ambientLight)ambientLight.intensity=whiteTurn?1.2:1.7; // Night stays bright enough to read every piece.
  if(moonFillLight)moonFillLight.intensity=whiteTurn?2.3:2.8;
  if(moonTurnLight)moonTurnLight.intensity=!whiteTurn&&glow?3.5:0;
  if(moonBackdropGlow)moonBackdropGlow.intensity=!whiteTurn&&glow?14:0;
@@ -230,21 +235,44 @@ function updateTurnLighting(whiteTurn=game?.turn()==="w"){
  drawFrame();
 }
 
+// 🟩 HALO: a soft round glow around the Sun or Moon. It shows only while that side is to move.
+function makeHalo(color,size){
+ const canvas=document.createElement("canvas"),pen=canvas.getContext("2d");canvas.width=canvas.height=128;
+ const fade=pen.createRadialGradient(64,64,10,64,64,64);
+ fade.addColorStop(0,"rgba(255,255,255,.75)");fade.addColorStop(.35,"rgba(255,255,255,.22)");fade.addColorStop(1,"rgba(255,255,255,0)");
+ pen.fillStyle=fade;pen.fillRect(0,0,128,128);
+ const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(canvas),color,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+ halo.scale.setScalar(size);return halo;
+}
+// 🟩 SUN AND MOON POSITIONS: each hangs above its own half of the board. The one on your side is closer to you, so it
+// has to hang higher and nearer the middle to stay on the screen.
+function placeSunAndMoon(side){
+ const near=[1.75,6.35,1.3],far=[3.1,3.9,3];
+ const [sunX,sunY,sunZ]=side==="w"?near:far,[moonX,moonY,moonZ]=side==="w"?far:near;
+ sunDisc.position.set(-sunX,sunY,-sunZ);moonDisc.position.set(moonX,moonY,moonZ);
+ // The closer one is drawn smaller, so both look about the same size.
+ sunDisc.scale.setScalar(side==="w"?.62:1);moonDisc.scale.setScalar(side==="w"?1:.7);
+ placeSunEffect();
+ moonRainEffect.position.y=-3.4; // Rain falls all the way down to Moon's half of the board.
+}
+// 🟩 Keeps Sun's sparks and fireballs centered on Sun. They were drawn around the point (-2.7, 7.5, -2.6).
+function placeSunEffect(){
+ const size=sunVictoryEffect.scale.x;
+ sunVictoryEffect.position.set(sunDisc.position.x+2.7*size,sunDisc.position.y-7.5*size,sunDisc.position.z+2.6*size);
+}
 function makeBackdrop(){
- // 🟩 SKY: the Sun, the Moon and their weather move together. setHomeView() puts them behind the far army.
- skyGroup=new THREE.Group();scene.add(skyGroup);
- sunDisc=new THREE.Mesh(new THREE.SphereGeometry(.62,32,24),new THREE.MeshBasicMaterial({color:0xffc66e}));sunDisc.position.set(-2.7,7.5,-2.6);skyGroup.add(sunDisc);
+ sunDisc=new THREE.Mesh(new THREE.SphereGeometry(.62,32,24),new THREE.MeshBasicMaterial({color:0xffc66e}));sunDisc.position.set(-2.7,7.5,-2.6);scene.add(sunDisc);sunHalo=makeHalo(0xffa733,5.2);sunDisc.add(sunHalo);
  sunBackdropGlow=new THREE.PointLight(0xffa52f,16,24);sunBackdropGlow.position.copy(sunDisc.position);scene.add(sunBackdropGlow);
  moonDisc=new THREE.Mesh(new THREE.SphereGeometry(.52,32,24),new THREE.MeshStandardMaterial({color:0xc1c8ed,emissive:0x454c8d,emissiveIntensity:.8,roughness:.7}));
- moonDisc.position.set(2.7,7.5,2.6);skyGroup.add(moonDisc);
+ moonDisc.position.set(2.7,7.5,2.6);scene.add(moonDisc);moonHalo=makeHalo(0x8fa2ff,3.8);moonDisc.add(moonHalo);
  // 🟩 Reuse these colors instead of allocating new materials on every board update.
  moonDarkColor=new THREE.Color(0x28243f);moonDarkEmissive=new THREE.Color(0x100d25);
  moonBackdropGlow=new THREE.PointLight(0x8797ef,14,18);moonBackdropGlow.position.copy(moonDisc.position);scene.add(moonBackdropGlow);
  makeEndgameSky();
  // 🟩 GREEN: Sun hangs above White's half; Moon hangs above Black's half.
  // 🟪 TIP: Their warm and cool spotlights point down at their own ranks.
- sunTurnLight=new THREE.SpotLight(0xffad42,3.1,25,Math.PI/3,0.72,1.4);
- sunTurnLight.position.set(-2.8,8.5,-2.8);sunTurnLight.target.position.set(0,0.15,-2.25);
+ sunTurnLight=new THREE.SpotLight(0xffa040,SUN_POOL,25,.62,1,1.4);
+ sunTurnLight.position.set(-1.2,8.5,-4);sunTurnLight.target.position.set(0,0.15,-2.6);
  scene.add(sunTurnLight,sunTurnLight.target);
  moonTurnLight=new THREE.SpotLight(0xaabaff,2.6,25,Math.PI/3,0.72,1.4);
  moonTurnLight.position.set(2.8,8.5,2.8);moonTurnLight.target.position.set(0,0.15,2.25);
@@ -288,10 +316,10 @@ function initScene(){
 // 🟩 HOME VIEW: puts the camera behind the given army, far enough back to fit the board on any screen shape.
 // 🟪 TIP: "Reset view" returns here, because saveState() remembers this spot.
 function setHomeView(side){
- const behind=side==="w"?-1:1,distance=THREE.MathUtils.clamp(15/Math.min(1,camera.aspect),15,21);
- controls.target.set(0,.1,0);
+ const behind=side==="w"?-1:1,distance=THREE.MathUtils.clamp(15/Math.min(1,camera.aspect),16.8,21);
+ controls.target.set(0,.75,0); // Aiming a little above the board leaves room for the Sun and Moon.
  camera.position.set(0,distance*.72,behind*distance*.7);
- skyGroup.position.set(0,-7.5,-behind*8);skyGroup.rotation.y=Math.PI*(side==="w"?1.24:.24);
+ placeSunAndMoon(side);
  controls.update();controls.saveState();drawFrame();
 }
 function clearGroup(group){while(group.children.length)group.remove(group.children[0]);}
@@ -521,13 +549,15 @@ function animateTurnLighting(moonSide,duration=1050){
  const glow=performanceSettings.glow;
  const values=[
   [sunBackdropGlow,sunBackdropGlow?.intensity??0,!moonSide&&glow?16:0],
-  [sunTurnLight,sunTurnLight?.intensity??0,!moonSide&&glow?3.1:0],
-  [ambientLight,ambientLight?.intensity??0,moonSide?1.7:2.1],
-  [sunKeyLight,sunKeyLight?.intensity??0,moonSide?0.9:2.4],
+  [sunTurnLight,sunTurnLight?.intensity??0,!moonSide&&glow?SUN_POOL:0],
+  [ambientLight,ambientLight?.intensity??0,moonSide?1.7:1.2],
+  [sunKeyLight,sunKeyLight?.intensity??0,moonSide?0.9:1.3],
   [moonFillLight,moonFillLight?.intensity??0,moonSide?2.8:2.3],
   [moonTurnLight,moonTurnLight?.intensity??0,moonSide&&glow?3.5:0],
   [moonBackdropGlow,moonBackdropGlow?.intensity??0,moonSide&&glow?14:0]
  ];
+ if(sunHalo)sunHalo.visible=!moonSide&&glow;
+ if(moonHalo)moonHalo.visible=moonSide&&glow;
  const sunColor=sunDisc?.material?.color?.clone();
  const targetSunColor=new THREE.Color(moonSide?0x514b65:0xffc66e);
  return new Promise(resolve=>{
