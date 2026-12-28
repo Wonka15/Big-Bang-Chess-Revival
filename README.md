@@ -31,7 +31,7 @@ The project is built with original code and newly created assets. It is not an o
 - **Two low-poly armies** — Sun's pieces carry rays and flames, Moon's carry crescents and a star, on classic chess outlines.
 - **A living celestial board** — 3D pieces, starfield, celestial glow, and side-aware lighting.
 - **Sun and Moon personalities** — contextual status messages and changing reactions as the match develops.
-- **Advantage-responsive effects** — Sun's celebration grows with its material lead; a trailing Moon can darken into an eclipse as rain intensifies.
+- **A sky that follows the score** — from the first pawn, all match long. When Sun leads, he throws sparks while Moon gets rain and an eclipse. When Moon leads, her halo grows and shooting stars cross the sky.
 - **Comfortable camera choices** — Celestial Slide, Gentle Arc, and Fixed Camera options.
 - **Performance controls** — Eco, Balanced, and Quality presets, plus separate starfield and glow toggles.
 - **Radio panel** — optional classical and jazz streams, with an external bossa nova station link.

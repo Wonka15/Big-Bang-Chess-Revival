@@ -64,14 +64,17 @@ function makeBoard(){
 // 🟩 DISTANT STARFIELD: each tiny star has its own phase and gentle twinkle speed.
 // 🟪 TIP: The shader animates 850 points together in one draw call to keep it light on phones.
 let starMaterial=null,starAnimationFrame=0,starClockStart=0;
-// 🟩 ENDGAME SKY: rain falls around Moon while Sun's little orbiting fireballs shed sparks.
-let endgameSkyGroup=null,endgameSkyFrame=0,endgameSkyActive=false,endgameSkyStart=0;
+// 🟩 LIVING SKY: the sky follows the score all match long. Whoever is ahead celebrates, and Moon gets rained on when
+// Sun leads. "Want" is where the mood is heading; "Mood" glides there, so a quick trade never makes the sky jump.
+// 🟪 TIP: moods go from 0 (level game) to 1 (a lead of 10 points or more). A pawn is 1 point, a queen is 9.
+let skyGroup=null,skyFrame=0,skyStart=0,skyLast=0;
+let sunMood=0,moonMood=0,sunWant=0,moonWant=0,haloWhiteTurn=true;
+const shootingStars=[];
 let moonRainGeometry=null,sunBurstGeometry=null,moonRainPositions=null,sunBurstPositions=null;
-// 🟩 MOOD EFFECTS: Sun's celebration brightness scales with its material lead.
 let moonRainEffect=null,sunVictoryEffect=null,sunSparkMaterial=null;
 const sunOrbitBalls=[];
-function makeEndgameSky(){
- endgameSkyGroup=new THREE.Group();scene.add(endgameSkyGroup);
+function makeLivingSky(){
+ skyGroup=new THREE.Group();scene.add(skyGroup);
  // Moon rain: fine blue-white streaks falling in a curtain around her side of the sky.
  const rainCount=150;moonRainPositions=new Float32Array(rainCount*6);
  for(let i=0;i<rainCount;i++){
@@ -82,9 +85,9 @@ function makeEndgameSky(){
  moonRainGeometry=new THREE.BufferGeometry();moonRainGeometry.setAttribute("position",new THREE.BufferAttribute(moonRainPositions,3));
  moonRainMaterial=new THREE.LineBasicMaterial({color:0xa9c8ff,transparent:true,opacity:.62});
  const rain=new THREE.LineSegments(moonRainGeometry,moonRainMaterial);
- moonRainEffect=rain;endgameSkyGroup.add(rain);
+ moonRainEffect=rain;skyGroup.add(rain);
  // 🟩 SUN VICTORY GROUP: keep all of Sun's celebration effects together for easy mood control.
- sunVictoryEffect=new THREE.Group();endgameSkyGroup.add(sunVictoryEffect);
+ sunVictoryEffect=new THREE.Group();skyGroup.add(sunVictoryEffect);
  // Sun's orbit balls: tiny glowing spheres travel around the Sun and release outward sparks.
  const sunCenter=new THREE.Vector3(-2.7,7.5,-2.6);
  for(let i=0;i<5;i++){
@@ -102,72 +105,95 @@ function makeEndgameSky(){
  // 🟩 Keep the spark material so the mood controller can brighten it without rebuilding geometry.
  sunSparkMaterial=new THREE.PointsMaterial({color:0xffad48,size:.075,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false});
  sunVictoryEffect.add(new THREE.Points(sunBurstGeometry,sunSparkMaterial));
- endgameSkyGroup.visible=false;
+ // Moon's celebration: thin bright streaks that cross the sky around her.
+ for(let i=0;i<5;i++){
+  const shape=new THREE.ConeGeometry(.035,1.5,4);shape.rotateZ(-Math.PI/2);
+  const streak=new THREE.Mesh(shape,new THREE.MeshBasicMaterial({color:0xe6ecff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));
+  streak.visible=false;skyGroup.add(streak);shootingStars.push(streak);
+ }
 }
-function animateEndgameSky(now){
- if(!endgameSkyActive||!renderer)return;
- if(!endgameSkyStart)endgameSkyStart=now;
- const t=(now-endgameSkyStart)*.001;
- // Orbiting fireballs gently circle Sun; a pulsing radius makes them feel alive.
- for(const ball of sunOrbitBalls){
+// 🟩 Turns a lead in points into a mood. A single pawn gives a hint, then it builds up to 1.
+function moodFromLead(lead){return lead<1?0:THREE.MathUtils.clamp(.14+(lead-1)*.86/9,0,1)}
+// 🟩 Called after every move. advantage is Moon's points minus Sun's, so a negative number means Sun is ahead.
+function setSkyMood(advantage){
+ sunWant=moodFromLead(-advantage);moonWant=moodFromLead(advantage);
+ if(!skyFrame&&(sunWant||moonWant||sunMood||moonMood)){skyLast=0;skyFrame=requestAnimationFrame(animateSky)}
+}
+function animateSky(now){
+ if(!skyStart)skyStart=now;
+ // "beat" is 1 on a 60 Hz screen and .5 on a 120 Hz one, so the weather moves at the same speed everywhere.
+ const t=(now-skyStart)*.001,beat=skyLast?Math.min(3,(now-skyLast)*.06):1;skyLast=now;
+ const glide=Math.min(1,.035*beat);
+ sunMood+=(sunWant-sunMood)*glide;moonMood+=(moonWant-moonMood)*glide;
+ if(!sunWant&&sunMood<.01)sunMood=0;
+ if(!moonWant&&moonMood<.01)moonMood=0;
+ moveSunSparks(t);moveMoonRain(beat);moveShootingStars(t);
+ // LUNAR ECLIPSE: Moon darkens as she falls behind, and brightens again when she recovers.
+ moonDisc.material.color.set(0xc1c8ed).lerp(moonDarkColor,sunMood);
+ moonDisc.material.emissive.set(0x454c8d).lerp(moonDarkEmissive,sunMood);
+ moonDisc.material.emissiveIntensity=THREE.MathUtils.lerp(.8,.12,sunMood);
+ updateHalos();
+ if(!starAnimationFrame)drawFrame(); // The starfield already redraws the scene every frame when it is on.
+ skyFrame=sunMood||moonMood||sunWant||moonWant?requestAnimationFrame(animateSky):0; // Rests when the game is level.
+}
+// 🟩 SUN IS AHEAD: fireballs circle him and sparks fly out. A bigger lead means more of both.
+function moveSunSparks(t){
+ sunVictoryEffect.visible=sunMood>0;
+ if(!sunMood)return;
+ sunVictoryEffect.scale.setScalar((1+sunMood*.65)*sunDisc.scale.x);placeSunEffect();
+ sunSparkMaterial.opacity=.55+sunMood*.4;sunSparkMaterial.size=.075+sunMood*.05;
+ const balls=Math.ceil(sunMood*sunOrbitBalls.length);
+ sunOrbitBalls.forEach((ball,i)=>{
+  ball.visible=i<balls;
   const a=t*.72+ball.userData.phase,r=ball.userData.radius+Math.sin(t*2+ball.userData.phase)*.07;
   ball.position.set(-2.7+Math.cos(a)*r,7.5+Math.sin(a*1.3)*.42,-2.6+Math.sin(a)*r);
+ });
+ const sparks=Math.round(THREE.MathUtils.lerp(14,sunBurstPositions.length/3,sunMood));
+ for(let k=0;k<sparks;k++){
+  const i=k*3,a=k*2.39996+t*.13,r=.45+((k*.618+t*.42)%1)*1.05;
+  sunBurstPositions[i]=-2.7+Math.cos(a)*r;
+  sunBurstPositions[i+1]=7.5+Math.sin(a*1.7)*r*.72;
+  sunBurstPositions[i+2]=-2.6+Math.sin(a)*r;
  }
- // Recycle rain only while Moon is behind; hidden effects do not spend time updating.
- if(moonRainEffect?.visible)for(let i=0;i<moonRainPositions.length;i+=6){
-  moonRainPositions[i+1]-=.075;moonRainPositions[i+4]-=.075;
+ sunBurstGeometry.setDrawRange(0,sparks);sunBurstGeometry.attributes.position.needsUpdate=true;
+}
+// 🟩 MOON IS BEHIND: rain falls on her half, from a light drizzle up to a downpour.
+function moveMoonRain(beat){
+ moonRainEffect.visible=sunMood>0;
+ if(!sunMood)return;
+ moonRainMaterial.opacity=THREE.MathUtils.lerp(.55,.92,sunMood);
+ const drops=Math.round(THREE.MathUtils.lerp(20,moonRainPositions.length/6,sunMood)),fall=.075*beat*(.8+sunMood*.5);
+ for(let i=0;i<drops*6;i+=6){
+  moonRainPositions[i+1]-=fall;moonRainPositions[i+4]-=fall;
   if(moonRainPositions[i+1]<3.6){
    const x=THREE.MathUtils.randFloat(1.4,4.4),z=THREE.MathUtils.randFloat(.2,5.2),y=THREE.MathUtils.randFloat(8.2,11);
    moonRainPositions[i]=x;moonRainPositions[i+1]=y;moonRainPositions[i+2]=z;
    moonRainPositions[i+3]=x-.055;moonRainPositions[i+4]=y-.32;moonRainPositions[i+5]=z;
   }
  }
- if(moonRainEffect?.visible)moonRainGeometry.attributes.position.needsUpdate=true;
- // Sparks expand from the Sun's orbit only while Sun has the material lead.
- if(sunVictoryEffect?.visible)for(let i=0;i<sunBurstPositions.length;i+=3){
-  const k=i/3,a=k*2.39996+t*.13,cycle=((k*.618+t*.42)%1),r=.25+cycle*1.05;
-  sunBurstPositions[i]=-2.7+Math.cos(a)*r;
-  sunBurstPositions[i+1]=7.5+Math.sin(a*1.7)*r*.72;
-  sunBurstPositions[i+2]=-2.6+Math.sin(a)*r;
- }
- if(sunVictoryEffect?.visible)sunBurstGeometry.attributes.position.needsUpdate=true;
- if(!starAnimationFrame)drawFrame(); // The starfield already redraws the scene every frame when it is on.
- endgameSkyFrame=requestAnimationFrame(animateEndgameSky);
+ moonRainGeometry.setDrawRange(0,drops*2);moonRainGeometry.attributes.position.needsUpdate=true;
 }
-function setEndgameSkyActive(active,advantage=0){
- if(!endgameSkyGroup)return;
- // 🟩 MATERIAL MOOD: advantage is Moon's material minus Sun's, so a negative score means Sun is ahead.
- // Moon's rain and Sun's celebration appear together, because both mean Sun is winning.
- endgameSkyActive=active;endgameSkyGroup.visible=active;
- const sunIsWinning=advantage<=-2;
- const moonIsLosing=advantage<=-2;
- // 🟩 Scale Sun's celebration smoothly as its material lead grows.
- const lead=Math.max(0,-advantage);
- const strength=THREE.MathUtils.clamp((lead-2)/8,0,1);
- // 🟩 LUNAR ECLIPSE: Moon darkens progressively when she falls behind, then brightens on recovery.
- const moonStrength=active?strength:0;
- if(moonDisc?.material){
-  moonDisc.material.color.set(0xc1c8ed).lerp(moonDarkColor,moonStrength);
-  moonDisc.material.emissive.set(0x454c8d).lerp(moonDarkEmissive,moonStrength);
-  moonDisc.material.emissiveIntensity=THREE.MathUtils.lerp(.8,.12,moonStrength);
- }
- if(moonRainMaterial)moonRainMaterial.opacity=THREE.MathUtils.lerp(.48,.92,moonStrength);
- if(moonRainEffect)moonRainEffect.visible=active&&moonIsLosing;
- if(sunVictoryEffect){
-  sunVictoryEffect.visible=active&&sunIsWinning;
-  sunVictoryEffect.scale.setScalar((1+strength*.65)*sunDisc.scale.x);
-  placeSunEffect();
- }
- if(sunSparkMaterial){
-  sunSparkMaterial.opacity=.45+strength*.5;
-  sunSparkMaterial.size=.055+strength*.065;
- }
- if(active){
-  if(!endgameSkyFrame){endgameSkyStart=0;endgameSkyFrame=requestAnimationFrame(animateEndgameSky)}
- }else{
-  if(endgameSkyFrame)cancelAnimationFrame(endgameSkyFrame);
-  endgameSkyFrame=0;drawFrame();
- }
+// 🟩 MOON IS AHEAD: shooting stars cross the sky around her. A bigger lead means more of them, more often.
+function moveShootingStars(t){
+ const count=Math.ceil(moonMood*shootingStars.length),wait=THREE.MathUtils.lerp(3.2,1.7,moonWant);
+ shootingStars.forEach((streak,i)=>{
+  // Each one takes .9 seconds to cross, then hides until its next turn.
+  const clock=t/wait+i*.618,trip=(clock%1)*wait/.9,lane=Math.sin(Math.floor(clock)*7.3+i*2.1);
+  streak.visible=i<count&&trip<1;
+  if(!streak.visible)return;
+  const size=moonDisc.scale.x;
+  streak.position.set(moonDisc.position.x+(2.6-trip*5.2)*size,moonDisc.position.y+(lane*.75+.55-trip*1.3)*size,moonDisc.position.z+.3);
+  streak.rotation.z=Math.atan2(1.3,5.2); // The thin tail points back the way it came.
+  streak.scale.setScalar(size);
+  streak.material.opacity=Math.sin(trip*Math.PI);
+ });
+}
+// 🟩 A halo shows on its own side's turn. Moon also keeps hers while she is ahead. Both grow with the lead.
+function updateHalos(){
+ const glow=performanceSettings.glow;
+ sunHalo.visible=glow&&haloWhiteTurn;sunHalo.scale.setScalar(5.2*(1+sunMood*.45));
+ moonHalo.visible=glow&&(!haloWhiteTurn||moonMood>0);moonHalo.scale.setScalar(3.8*(1+moonMood*.75));
+ moonHalo.material.opacity=haloWhiteTurn?Math.min(1,moonMood*2.5):1;
 }
 function makeStars(){
  const count=850,positions=new Float32Array(count*3),phases=new Float32Array(count),strengths=new Float32Array(count);
@@ -224,8 +250,8 @@ function updateTurnLighting(whiteTurn=game?.turn()==="w"){
  const glow=performanceSettings.glow;
  if(sunBackdropGlow)sunBackdropGlow.intensity=whiteTurn&&glow?16:0;
  if(sunTurnLight)sunTurnLight.intensity=whiteTurn&&glow?SUN_POOL:0;
- if(sunHalo)sunHalo.visible=whiteTurn&&glow;
- if(moonHalo)moonHalo.visible=!whiteTurn&&glow;
+ haloWhiteTurn=whiteTurn;
+ if(sunHalo)updateHalos();
  if(sunKeyLight)sunKeyLight.intensity=whiteTurn?1.3:.9;
  if(ambientLight)ambientLight.intensity=whiteTurn?1.2:1.7; // Night stays bright enough to read every piece.
  if(moonFillLight)moonFillLight.intensity=whiteTurn?2.3:2.8;
@@ -268,7 +294,7 @@ function makeBackdrop(){
  // 🟩 Reuse these colors instead of allocating new materials on every board update.
  moonDarkColor=new THREE.Color(0x28243f);moonDarkEmissive=new THREE.Color(0x100d25);
  moonBackdropGlow=new THREE.PointLight(0x8797ef,14,18);moonBackdropGlow.position.copy(moonDisc.position);scene.add(moonBackdropGlow);
- makeEndgameSky();
+ makeLivingSky();
  // 🟩 GREEN: Sun hangs above White's half; Moon hangs above Black's half.
  // 🟪 TIP: Their warm and cool spotlights point down at their own ranks.
  sunTurnLight=new THREE.SpotLight(0xffa040,SUN_POOL,25,.62,1,1.4);
@@ -462,7 +488,7 @@ function getMatchMood(){
  const totalPieces=pieces.w+pieces.b;
  const endgame=totalPieces<=10||game.moveCount()>=30;
  const advantage=material.b-material.w;
- setEndgameSkyActive(endgame,advantage);
+ setSkyMood(advantage);
  return {endgame,advantage,totalPieces};
 }
 function characterMoodGroup(side,phase){
@@ -498,6 +524,7 @@ function renderUI(){
   }
  }
  updateTurnLighting(white);
+ getMatchMood(); // Keeps the sky in step with every capture.
  ui.turn.style.color=white?"#f4c56f":"#b6baf5";
  if(white&&announcedCharacterTurn!=="sun"){showTurnCharacterLine("w","sun");announcedCharacterTurn="sun"}
  if(!white)announcedCharacterTurn="moon";
@@ -556,8 +583,7 @@ function animateTurnLighting(moonSide,duration=1050){
   [moonTurnLight,moonTurnLight?.intensity??0,moonSide&&glow?3.5:0],
   [moonBackdropGlow,moonBackdropGlow?.intensity??0,moonSide&&glow?14:0]
  ];
- if(sunHalo)sunHalo.visible=!moonSide&&glow;
- if(moonHalo)moonHalo.visible=moonSide&&glow;
+ haloWhiteTurn=!moonSide;updateHalos();
  const sunColor=sunDisc?.material?.color?.clone();
  const targetSunColor=new THREE.Color(moonSide?0x514b65:0xffc66e);
  return new Promise(resolve=>{
