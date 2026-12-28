@@ -1,4 +1,7 @@
+mod computer;
+
 use chess::{Board, BoardStatus, ChessMove, Color, MoveGen, Piece, Square};
+use computer::{choose_move, Level};
 use js_sys::Array;
 use std::str::FromStr;
 use wasm_bindgen::prelude::*;
@@ -9,18 +12,21 @@ use wasm_bindgen::prelude::*;
 pub struct ChessEngine {
     board: Board,
     history: Vec<String>,
+    // 🟩 A fingerprint of every position so far. The computer uses it to avoid repeating itself.
+    seen: Vec<u64>,
 }
 
 #[wasm_bindgen]
 impl ChessEngine {
     #[wasm_bindgen(constructor)]
     pub fn new() -> ChessEngine {
-        ChessEngine { board: Board::default(), history: Vec::new() }
+        ChessEngine { board: Board::default(), history: Vec::new(), seen: vec![Board::default().get_hash()] }
     }
 
     pub fn reset(&mut self) {
         self.board = Board::default();
         self.history.clear();
+        self.seen = vec![self.board.get_hash()];
     }
 
     pub fn turn(&self) -> String {
@@ -66,33 +72,21 @@ impl ChessEngine {
         if !MoveGen::new_legal(&self.board).any(|legal| legal == candidate) {
             return false;
         }
-        self.board = self.board.make_move_new(candidate);
-        self.history.push(format!("{}{}", from, to));
+        self.play(candidate);
         true
     }
 
-    // 🟩 COMPUTER PLAYER: Sun or Moon chooses a legal move using a small material search.
-    // 🟪 TIP: It looks one reply ahead, keeping the opponent lightweight on phones.
+    // 🟩 COMPUTER PLAYER: plays one move for whoever's turn it is. The thinking is in computer.rs.
+    // 🟪 TIP: level is "easy", "medium" or "hard". seed is any random number, so games don't repeat.
     #[wasm_bindgen(js_name = computerMove)]
-    pub fn computer_move(&mut self) -> bool {
-        if self.board.status() != BoardStatus::Ongoing { return false; }
-        // 🟩 The computer can now play either color, so a human can choose Sun or Moon.
-        let maximizing = self.board.side_to_move() == Color::White;
-        let mut chosen: Option<ChessMove> = None;
-        let mut best = if maximizing { i32::MIN + 1 } else { i32::MAX };
-        for candidate in MoveGen::new_legal(&self.board) {
-            let next = self.board.make_move_new(candidate);
-            let score = search_position(&next, 1, i32::MIN + 1, i32::MAX);
-            if (maximizing && score > best) || (!maximizing && score < best) {
-                best = score; chosen = Some(candidate);
-            }
-        }
-        if let Some(mv) = chosen {
-            self.board = self.board.make_move_new(mv);
-            self.history.push(format!("{}{}", mv.get_source(), mv.get_dest()));
-            true
-        } else { false }
+    pub fn computer_move(&mut self, level: &str, seed: u32) -> bool {
+        let Some(chosen) = choose_move(&self.board, Level::from_name(level), seed, &self.seen) else {
+            return false;
+        };
+        self.play(chosen);
+        true
     }
+
     pub fn status(&self) -> String {
         match self.board.status() {
             BoardStatus::Ongoing => "ongoing",
@@ -121,34 +115,15 @@ impl ChessEngine {
     }
 }
 
-
-// 🟩 GREEN: Positive scores favor Sun; negative scores favor Moon.
-fn search_position(board: &Board, depth: u8, mut alpha: i32, mut beta: i32) -> i32 {
-    match board.status() {
-        BoardStatus::Checkmate => return if board.side_to_move() == Color::White { -100_000 } else { 100_000 },
-        BoardStatus::Stalemate => return 0,
-        BoardStatus::Ongoing => {}
+impl ChessEngine {
+    // 🟩 Plays a move that is already known to be legal, and writes it down.
+    fn play(&mut self, chosen: ChessMove) {
+        self.board = self.board.make_move_new(chosen);
+        self.history.push(format!("{}{}", chosen.get_source(), chosen.get_dest()));
+        self.seen.push(self.board.get_hash());
     }
-    if depth == 0 {
-        let mut score = 0;
-        for (piece, value) in [(Piece::Pawn,100),(Piece::Knight,320),(Piece::Bishop,330),(Piece::Rook,500),(Piece::Queen,900)] {
-            let white = (*board.pieces(piece) & *board.color_combined(Color::White)).popcnt() as i32;
-            let black = (*board.pieces(piece) & *board.color_combined(Color::Black)).popcnt() as i32;
-            score += (white-black)*value;
-        }
-        return score;
-    }
-    let maximizing = board.side_to_move() == Color::White;
-    let mut best = if maximizing { i32::MIN + 1 } else { i32::MAX };
-    for mv in MoveGen::new_legal(board) {
-        let next = board.make_move_new(mv);
-        let score = search_position(&next,depth-1,alpha,beta);
-        if maximizing { best=best.max(score); alpha=alpha.max(best); }
-        else { best=best.min(score); beta=beta.min(best); }
-        if beta<=alpha { break; }
-    }
-    best
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -172,7 +147,7 @@ mod tests {
         let mut game = ChessEngine::new();
         assert!(game.make_move("e2", "e4", ""));
         assert_eq!(game.turn(), "b");
-        assert!(game.computer_move());
+        assert!(game.computer_move("medium", 1));
         assert_eq!(game.turn(), "w");
         assert_eq!(game.move_count(), 2);
     }
@@ -181,7 +156,7 @@ mod tests {
     fn computer_can_open_as_sun_when_human_chooses_moon() {
         let mut game = ChessEngine::new();
         assert_eq!(game.turn(), "w");
-        assert!(game.computer_move());
+        assert!(game.computer_move("medium", 1));
         assert_eq!(game.turn(), "b");
         assert_eq!(game.move_count(), 1);
     }
