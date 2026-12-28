@@ -14,86 +14,49 @@ const ui={
 let game,scene,camera,renderer,controls,raycaster,pointer;
 let boardGroup,pieceGroup,markerGroup,starfield,resizeScene;
 // 🟩 TURN LIGHTS: these lights follow the Sun side / Moon side turn.
-let sunTurnLight,moonTurnLight,sunBackdropGlow,moonBackdropGlow,sunDisc,moonDisc;
+let sunTurnLight,moonTurnLight,sunBackdropGlow,moonBackdropGlow,sunDisc,moonDisc,skyGroup;
 // 🟩 MOON ECLIPSE: reusable colors let Moon darken smoothly as her material disadvantage grows.
 let moonRainMaterial,moonDarkColor,moonDarkEmissive;
 let ambientLight,sunKeyLight,moonFillLight;
 let lightingFrame=null,lastLightingSide=null;
-let selected=null,targets=[],flipped=false,playerSide="w";
+let selected=null,targets=[],playerSide="w";
 // 🟩 TURN ANIMATION: pause input while the camera gives Moon its own turn.
 let turnTransition=false,whiteCameraPosition=null,turnSequence=0;
 // 🟪 TIP: startupStage helps us show the actual step that failed on a phone.
 let startupStage="Loading the game";
 
-const squareSize=1,boardY=.18;
-const piecePrototypeCache=new Map();
+const squareSize=1,boardY=.18,pieceSize=1.16;
+// 🟦 buildPiece comes from src/pieces.js and is ready after start() has loaded Three.js.
+let buildPiece;
 // 🟩 PERFORMANCE SETTINGS: Eco, Balanced, and Quality adjust rendering cost.
 // 🟪 TIP: Eco is a good starting point for older phones and laptops.
 const performanceSettings={mode:'balanced',stars:true,glow:true};
 let cameraStyle='slide';
+// 🟩 OPPONENT STRENGTH: easy, medium or hard. The thinking itself is in engine/src/computer.rs.
+let computerLevel='medium';
+try{computerLevel=localStorage.getItem('bbc-level')||'medium'}catch(_storageError){}
+if(!['easy','medium','hard'].includes(computerLevel))computerLevel='medium';
 try{performanceSettings.mode=localStorage.getItem('bbc-performance')||'balanced';performanceSettings.stars=localStorage.getItem('bbc-stars')!=='false';performanceSettings.glow=localStorage.getItem('bbc-glow')!=='false';cameraStyle=localStorage.getItem('bbc-camera-style')||'slide'}catch(_storageError){}
 if(!['slide','arc','fixed'].includes(cameraStyle))cameraStyle='slide';
 function drawFrame(){if(renderer&&scene&&camera)renderer.render(scene,camera)}
 
-// 🟦 MATERIALS & PIECES: reusable low-poly shapes keep the scene lightweight.
+// 🟦 MATERIALS: shared by the board parts. The chess pieces live in src/pieces.js.
 function makeMaterial(color,metalness=.35,roughness=.3,emissive=0x000000){
  return new THREE.MeshStandardMaterial({color,metalness,roughness,emissive,emissiveIntensity:.12});
 }
-// 🟩 GREEN: A lathe spins a simple side profile into a low-poly chess body.
-function lathe(points,material,segments=12){const geo=new THREE.LatheGeometry(points.map(([x,y])=>new THREE.Vector2(x,y)),segments);geo.computeVertexNormals();return new THREE.Mesh(geo,material)}
-function pawn(m){const g=new THREE.Group();g.add(lathe([[0,.02],[.25,.02],[.29,.08],[.2,.19],[.13,.27],[.13,.43],[.19,.5],[.17,.55],[0,.55]],m));const c=new THREE.Mesh(new THREE.TorusGeometry(.14,.03,5,12),m);c.rotation.x=Math.PI/2;c.position.y=.54;g.add(c);const h=new THREE.Mesh(new THREE.IcosahedronGeometry(.145,1),m);h.position.y=.69;g.add(h);return g}
-function rook(m){const g=new THREE.Group();g.add(lathe([[0,.02],[.29,.02],[.34,.09],[.23,.2],[.22,.69],[.29,.76],[.3,.88],[.22,.92],[0,.92]],m));for(let i=0;i<6;i++){const a=i*Math.PI/3,b=new THREE.Mesh(new THREE.BoxGeometry(.13,.16,.13),m);b.position.set(Math.cos(a)*.19,1,Math.sin(a)*.19);g.add(b)}return g}
-function bishop(m,a){const g=new THREE.Group();g.add(lathe([[0,.02],[.29,.02],[.33,.1],[.23,.2],[.15,.32],[.13,.58],[.19,.7],[.1,.8],[0,.82]],m));const hat=new THREE.Mesh(new THREE.ConeGeometry(.16,.27,8),m);hat.position.y=.92;g.add(hat);const slash=new THREE.Mesh(new THREE.TorusGeometry(.105,.023,5,12),a);slash.position.y=.91;slash.rotation.x=Math.PI/2;slash.rotation.z=Math.PI/4;g.add(slash);return g}
-function queen(m,a){const g=lathe([[0,.02],[.31,.02],[.35,.1],[.24,.2],[.16,.32],[.14,.7],[.23,.8],[.22,.94],[0,1]],m);for(let i=0;i<5;i++){const t=new THREE.Mesh(new THREE.ConeGeometry(.065,.22,5),m),v=i*Math.PI*2/5;t.position.set(Math.cos(v)*.19,1.09,Math.sin(v)*.19);g.add(t)}const jewel=new THREE.Mesh(new THREE.IcosahedronGeometry(.06,0),a);jewel.position.y=1.08;g.add(jewel);return g}
-function king(m,a){const g=lathe([[0,.02],[.32,.02],[.36,.1],[.25,.2],[.16,.32],[.15,.74],[.24,.83],[.22,.96],[0,.99]],m);const collar=new THREE.Mesh(new THREE.TorusGeometry(.17,.025,5,12),a);collar.rotation.x=Math.PI/2;collar.position.y=.84;g.add(collar);const v=new THREE.Mesh(new THREE.BoxGeometry(.065,.3,.07),m);v.position.y=1.25;g.add(v);const h=new THREE.Mesh(new THREE.BoxGeometry(.26,.065,.07),m);h.position.y=1.3;g.add(h);return g}
-function knight(m,a){
- const g=new THREE.Group();
- g.add(lathe([[0,.02],[.3,.02],[.34,.1],[.24,.2],[.15,.3],[.14,.47],[.2,.55],[0,.58]],m));
- // 🟩 HORSE HEAD: a fuller 3D profile with a tapered muzzle, ears and flowing mane.
- // 🟪 TIP: The extruded silhouette gives the knight a readable horse profile from either side.
- const head=new THREE.Shape();
- head.moveTo(-.19,.48);head.lineTo(-.22,.72);head.lineTo(-.29,.94);head.lineTo(-.19,1.04);
- head.lineTo(-.12,.94);head.lineTo(-.04,1.13);head.lineTo(.035,1.04);
- head.lineTo(.12,.98);head.lineTo(.2,.9);head.lineTo(.29,.79);
- head.lineTo(.24,.72);head.lineTo(.15,.73);head.lineTo(.1,.61);head.lineTo(.08,.49);head.closePath();
- const geo=new THREE.ExtrudeGeometry(head,{depth:.3,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.035,bevelThickness:.035});
- geo.translate(0,0,-.15);g.add(new THREE.Mesh(geo,m));
- const muzzle=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),m);muzzle.scale.set(.14,.085,.19);muzzle.position.set(.245,.765,0);g.add(muzzle);
- const dark=makeMaterial(0x302a31,.15,.72),mane=makeMaterial(0x252b3d,.25,.58);
- for(const side of [-1,1]){
-  const eye=new THREE.Mesh(new THREE.SphereGeometry(.027,8,6),dark);eye.position.set(.105,.91,side*.158);g.add(eye);
-  const nostril=new THREE.Mesh(new THREE.SphereGeometry(.018,6,5),dark);nostril.position.set(.315,.78,side*.105);g.add(nostril);
-  const ear=new THREE.Mesh(new THREE.ConeGeometry(.055,.22,6),m);ear.position.set(-.17,1.105,side*.09);ear.rotation.z=-.18;g.add(ear);
- }
- // Short mane ridge follows the back of the neck instead of a flat cut-out edge.
- for(let i=0;i<4;i++){const tuft=new THREE.Mesh(new THREE.ConeGeometry(.065,.18,6),mane);tuft.position.set(-.19+i*.045,.91-i*.095,0);tuft.rotation.z=-.55;g.add(tuft)}
- const forelock=new THREE.Mesh(new THREE.ConeGeometry(.075,.2,6),mane);forelock.position.set(-.055,1.075,0);forelock.rotation.z=.55;g.add(forelock);
- return g;
-}
-function buildPiece(type,color){
- const cacheKey=type+":"+color;
- if(piecePrototypeCache.has(cacheKey))return piecePrototypeCache.get(cacheKey).clone(true);
- const mat=makeMaterial(color=== "w"?0xf2e7ce:0x424c72,color==="w"?.45:.65,color==="w"?.26:.3,color==="w"?0x47301a:0x151a3b);
- const p=type[1];let g;
- const accent=makeMaterial(color==="w"?0xc58b3f:0x9da9e8,.55,.28);if(p==="p")g=pawn(mat);else if(p==="r")g=rook(mat);else if(p==="n")g=knight(mat,accent);else if(p==="b")g=bishop(mat,accent);else if(p==="q")g=queen(mat,accent);else g=king(mat,accent);
- g.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
- const ring=new THREE.Mesh(new THREE.TorusGeometry(.31,.022,8,48),makeMaterial(color==="w"?0xf5c66f:0xaeb9fa,.6,.25,color==="w"?0x9b5e1b:0x424a9b));
- ring.rotation.x=Math.PI/2;ring.position.y=.025;ring.userData.isSelectionRing=true;g.add(ring);
- piecePrototypeCache.set(cacheKey,g);
- return g.clone(true);
-}
-// 🟩 BOARD COORDINATES: rank 8 is the far (+Z) edge; rank 1 is the near (-Z) edge.
+// 🟩 BOARD COORDINATES: rank 1 (Sun) is the -Z edge and rank 8 (Moon) is the +Z edge.
+ // Looking from Sun's side, +X is on the LEFT, so file a must be at +X. Otherwise the board is a mirror image.
  // 🟪 TIP: Keep this formula aligned with makeBoard() and onBoardPointer() or pieces won't sit under their taps.
-function coord(square){const file=square.charCodeAt(0)-97,rank=Number(square[1]);return {x:(file-3.5)*squareSize,z:(rank-4.5)*squareSize};}
+function coord(square){const file=square.charCodeAt(0)-97,rank=Number(square[1]);return {x:(3.5-file)*squareSize,z:(rank-4.5)*squareSize};}
 function makeBoard(){
  boardGroup=new THREE.Group();scene.add(boardGroup);
  const base=new THREE.Mesh(new THREE.BoxGeometry(8.45,.32,8.45),makeMaterial(0x151b2b,.65,.32));base.position.y=0;boardGroup.add(base);
  const edge=new THREE.Mesh(new THREE.BoxGeometry(8.55,.1,8.55),makeMaterial(0x9d744b,.72,.26,0x241407));edge.position.y=-.17;boardGroup.add(edge);
- const light=makeMaterial(0xc9bda6,.18,.45),dark=makeMaterial(0x454c70,.32,.38);
+ const light=makeMaterial(0xb9b0a4,.1,.6),dark=makeMaterial(0x3c4362,.12,.6);
  const tileGeometry=new THREE.BoxGeometry(.995,.07,.995);
  for(const [material,parity] of [[light,0],[dark,1]]){
   const tiles=new THREE.InstancedMesh(tileGeometry,material,32),dummy=new THREE.Object3D(),squares=[];let index=0;
-  for(let r=0;r<8;r++)for(let f=0;f<8;f++){if((r+f)%2!==parity)continue;dummy.position.set(f-3.5,boardY,3.5-r);dummy.updateMatrix();tiles.setMatrixAt(index++,dummy.matrix);squares.push(String.fromCharCode(97+f)+(8-r))}
+  for(let r=0;r<8;r++)for(let f=0;f<8;f++){if((r+f)%2!==parity)continue;dummy.position.set(3.5-f,boardY,3.5-r);dummy.updateMatrix();tiles.setMatrixAt(index++,dummy.matrix);squares.push(String.fromCharCode(97+f)+(8-r))}
   tiles.userData.squares=squares;tiles.instanceMatrix.needsUpdate=true;boardGroup.add(tiles);
  }
  const rim=new THREE.Mesh(new THREE.BoxGeometry(8.65,.06,8.65),makeMaterial(0x8d6a4b,.8,.25));rim.position.y=-.22;boardGroup.add(rim);
@@ -108,7 +71,7 @@ let moonRainGeometry=null,sunBurstGeometry=null,moonRainPositions=null,sunBurstP
 let moonRainEffect=null,sunVictoryEffect=null,sunSparkMaterial=null;
 const sunOrbitBalls=[];
 function makeEndgameSky(){
- endgameSkyGroup=new THREE.Group();scene.add(endgameSkyGroup);
+ endgameSkyGroup=new THREE.Group();skyGroup.add(endgameSkyGroup);
  // Moon rain: fine blue-white streaks falling in a curtain around her side of the sky.
  const rainCount=150;moonRainPositions=new Float32Array(rainCount*6);
  for(let i=0;i<rainCount;i++){
@@ -168,20 +131,21 @@ function animateEndgameSky(now){
   sunBurstPositions[i+2]=-2.6+Math.sin(a)*r;
  }
  if(sunVictoryEffect?.visible)sunBurstGeometry.attributes.position.needsUpdate=true;
- drawFrame();endgameSkyFrame=requestAnimationFrame(animateEndgameSky);
+ if(!starAnimationFrame)drawFrame(); // The starfield already redraws the scene every frame when it is on.
+ endgameSkyFrame=requestAnimationFrame(animateEndgameSky);
 }
 function setEndgameSkyActive(active,advantage=0){
  if(!endgameSkyGroup)return;
- // 🟩 MATERIAL MOOD: advantage is Black/Moon material minus White/Sun material.
- // A negative score means Sun is ahead, so Moon's rain and Sun's celebration appear together.
+ // 🟩 MATERIAL MOOD: advantage is Moon's material minus Sun's, so a negative score means Sun is ahead.
+ // Moon's rain and Sun's celebration appear together, because both mean Sun is winning.
  endgameSkyActive=active;endgameSkyGroup.visible=active;
  const sunIsWinning=advantage<=-2;
- const moonIsLosing=advantage>=2;
+ const moonIsLosing=advantage<=-2;
  // 🟩 Scale Sun's celebration smoothly as its material lead grows.
  const lead=Math.max(0,-advantage);
  const strength=THREE.MathUtils.clamp((lead-2)/8,0,1);
  // 🟩 LUNAR ECLIPSE: Moon darkens progressively when she falls behind, then brightens on recovery.
- const moonStrength=active?THREE.MathUtils.clamp((advantage-2)/8,0,1):0;
+ const moonStrength=active?strength:0;
  if(moonDisc?.material){
   moonDisc.material.color.set(0xc1c8ed).lerp(moonDarkColor,moonStrength);
   moonDisc.material.emissive.set(0x454c8d).lerp(moonDarkEmissive,moonStrength);
@@ -257,8 +221,8 @@ function updateTurnLighting(whiteTurn=game?.turn()==="w"){
  const glow=performanceSettings.glow;
  if(sunBackdropGlow)sunBackdropGlow.intensity=whiteTurn&&glow?16:0;
  if(sunTurnLight)sunTurnLight.intensity=whiteTurn&&glow?3.1:0;
- if(sunKeyLight)sunKeyLight.intensity=whiteTurn?2.4:.18;
- if(ambientLight)ambientLight.intensity=whiteTurn?2.1:.55;
+ if(sunKeyLight)sunKeyLight.intensity=whiteTurn?2.4:.9;
+ if(ambientLight)ambientLight.intensity=whiteTurn?2.1:1.7; // Night stays bright enough to read every piece.
  if(moonFillLight)moonFillLight.intensity=whiteTurn?2.3:2.8;
  if(moonTurnLight)moonTurnLight.intensity=!whiteTurn&&glow?3.5:0;
  if(moonBackdropGlow)moonBackdropGlow.intensity=!whiteTurn&&glow?14:0;
@@ -267,10 +231,12 @@ function updateTurnLighting(whiteTurn=game?.turn()==="w"){
 }
 
 function makeBackdrop(){
- sunDisc=new THREE.Mesh(new THREE.SphereGeometry(.62,32,24),new THREE.MeshBasicMaterial({color:0xffc66e}));sunDisc.position.set(-2.7,7.5,-2.6);scene.add(sunDisc);
+ // 🟩 SKY: the Sun, the Moon and their weather move together. setHomeView() puts them behind the far army.
+ skyGroup=new THREE.Group();scene.add(skyGroup);
+ sunDisc=new THREE.Mesh(new THREE.SphereGeometry(.62,32,24),new THREE.MeshBasicMaterial({color:0xffc66e}));sunDisc.position.set(-2.7,7.5,-2.6);skyGroup.add(sunDisc);
  sunBackdropGlow=new THREE.PointLight(0xffa52f,16,24);sunBackdropGlow.position.copy(sunDisc.position);scene.add(sunBackdropGlow);
  moonDisc=new THREE.Mesh(new THREE.SphereGeometry(.52,32,24),new THREE.MeshStandardMaterial({color:0xc1c8ed,emissive:0x454c8d,emissiveIntensity:.8,roughness:.7}));
- moonDisc.position.set(2.7,7.5,2.6);scene.add(moonDisc);
+ moonDisc.position.set(2.7,7.5,2.6);skyGroup.add(moonDisc);
  // 🟩 Reuse these colors instead of allocating new materials on every board update.
  moonDarkColor=new THREE.Color(0x28243f);moonDarkEmissive=new THREE.Color(0x100d25);
  moonBackdropGlow=new THREE.PointLight(0x8797ef,14,18);moonBackdropGlow.position.copy(moonDisc.position);scene.add(moonBackdropGlow);
@@ -288,7 +254,7 @@ function makeBackdrop(){
 function initScene(){
  startupStage="Preparing the 3D scene";
  scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x0b1223,.018);
- camera=new THREE.PerspectiveCamera(38,1,.1,100);camera.position.set(8,10,11);
+ camera=new THREE.PerspectiveCamera(38,1,.1,100);camera.position.set(0,11,-11);
  const compact=matchMedia("(max-width: 850px)").matches;
  // 🟩 GREEN: Three.js r180 requires WebGL 2. Create a low-power-friendly context first.
  // 🟪 PURPLE TIP: "default" lets the phone/browser choose the best GPU power mode.
@@ -300,10 +266,10 @@ function initScene(){
  renderer.shadowMap.enabled=false;
  renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
  host.innerHTML="";host.append(renderer.domElement);
- controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=false;controls.minDistance=7;controls.maxDistance=19;controls.maxPolarAngle=Math.PI*.48;controls.target.set(0,.1,0);controls.enablePan=false;
+ controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=false;controls.minDistance=7;controls.maxDistance=22;controls.maxPolarAngle=Math.PI*.48;controls.target.set(0,.1,0);controls.enablePan=false;
  ambientLight=new THREE.HemisphereLight(0xc8d5ff,0x242033,2.1);scene.add(ambientLight);
- sunKeyLight=new THREE.DirectionalLight(0xffe0b1,2.4);sunKeyLight.position.set(-5,10,7);scene.add(sunKeyLight);
- moonFillLight=new THREE.DirectionalLight(0x8799ff,2.3);moonFillLight.position.set(7,6,-6);scene.add(moonFillLight);
+ sunKeyLight=new THREE.DirectionalLight(0xffe0b1,2.4);sunKeyLight.position.set(5,10,-7);scene.add(sunKeyLight);
+ moonFillLight=new THREE.DirectionalLight(0x8799ff,2.3);moonFillLight.position.set(-7,6,6);scene.add(moonFillLight);
  makeStars();makeBackdrop();makeBoard();pieceGroup=new THREE.Group();scene.add(pieceGroup);markerGroup=new THREE.Group();scene.add(markerGroup);
  raycaster=new THREE.Raycaster();pointer=new THREE.Vector2();
  resizeScene=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);drawFrame()};
@@ -319,6 +285,15 @@ function initScene(){
  renderer.domElement.addEventListener("dblclick",e=>{e.preventDefault();controls.reset()});
  controls.update();drawFrame();
 }
+// 🟩 HOME VIEW: puts the camera behind the given army, far enough back to fit the board on any screen shape.
+// 🟪 TIP: "Reset view" returns here, because saveState() remembers this spot.
+function setHomeView(side){
+ const behind=side==="w"?-1:1,distance=THREE.MathUtils.clamp(15/Math.min(1,camera.aspect),15,21);
+ controls.target.set(0,.1,0);
+ camera.position.set(0,distance*.72,behind*distance*.7);
+ skyGroup.position.set(0,-7.5,-behind*8);skyGroup.rotation.y=Math.PI*(side==="w"?1.24:.24);
+ controls.update();controls.saveState();drawFrame();
+}
 function clearGroup(group){while(group.children.length)group.remove(group.children[0]);}
 function clearMarkers(){while(markerGroup.children.length){const child=markerGroup.children[0];markerGroup.remove(child);child.geometry?.dispose();if(Array.isArray(child.material))child.material.forEach(m=>m.dispose());else child.material?.dispose()}}
 // 🟩 PIECE GLOW: each chess kind gets its own color when selected.
@@ -332,7 +307,7 @@ function renderPieces(){
  clearGroup(pieceGroup);
  for(let rank=1;rank<=8;rank++)for(let file=0;file<8;file++){
   const square=String.fromCharCode(97+file)+rank,piece=game.piece_at(square);if(!piece)continue;
-  const model=buildPiece(piece,piece[0]),pos=coord(square);model.position.set(pos.x,boardY+.015,pos.z);
+  const model=buildPiece(piece),pos=coord(square);model.scale.setScalar(pieceSize);model.position.set(pos.x,boardY+.015,pos.z);
   if(square===selected){
    const glow=pieceGlowColors[piece[1]]||0xffd36f;
    model.traverse(object=>{
@@ -340,14 +315,13 @@ function renderPieces(){
     const materials=Array.isArray(object.material)?object.material:[object.material];
     const glowing=materials.map(material=>{
      const copy=material.clone();
-     if(copy.emissive){copy.emissive.setHex(glow);copy.emissiveIntensity=object.userData.isSelectionRing?2.8:1.15}
-     if(object.userData.isSelectionRing){copy.color.setHex(glow);copy.transparent=true;copy.opacity=1}
+     if(copy.emissive){copy.emissive.setHex(glow);copy.emissiveIntensity=.55}
      selectedGlowMaterials.push(copy);
      return copy;
     });
     object.material=Array.isArray(object.material)?glowing:glowing[0];
    });
-   model.scale.setScalar(1.055);
+   model.scale.setScalar(pieceSize*1.07);
   }
   model.userData={square,piece};pieceGroup.add(model);
  }
@@ -467,7 +441,7 @@ function characterMoodGroup(side,phase){
  const mood=getMatchMood();
  if(!mood.endgame)return side==="w"?"sun":phase;
  if(side==="w"){
-  return mood.advantage<=-2?"sunDesperate":"sunEndgame";
+  return mood.advantage>=2?"sunDesperate":"sunEndgame";
  }
  if(mood.advantage>=2)return "moonWinning";
  return "moonClimax";
@@ -548,8 +522,8 @@ function animateTurnLighting(moonSide,duration=1050){
  const values=[
   [sunBackdropGlow,sunBackdropGlow?.intensity??0,!moonSide&&glow?16:0],
   [sunTurnLight,sunTurnLight?.intensity??0,!moonSide&&glow?3.1:0],
-  [ambientLight,ambientLight?.intensity??0,moonSide?0.55:2.1],
-  [sunKeyLight,sunKeyLight?.intensity??0,moonSide?0.18:2.4],
+  [ambientLight,ambientLight?.intensity??0,moonSide?1.7:2.1],
+  [sunKeyLight,sunKeyLight?.intensity??0,moonSide?0.9:2.4],
   [moonFillLight,moonFillLight?.intensity??0,moonSide?2.8:2.3],
   [moonTurnLight,moonTurnLight?.intensity??0,moonSide&&glow?3.5:0],
   [moonBackdropGlow,moonBackdropGlow?.intensity??0,moonSide&&glow?14:0]
@@ -610,7 +584,7 @@ async function playComputerTurn(){
  await new Promise(resolve=>setTimeout(resolve,isMoon?700:650));
  if(sequence!==turnSequence)return;
  if(isMoon){showTurnCharacterLine("b","moonThinking");ui.moon.textContent="THINKING"}
- const moved=game.computerMove();
+ const moved=game.computerMove(computerLevel,Math.floor(Math.random()*0xffffffff));
  if(moved){
   const history=game.moveHistory(),last=history[history.length-1];
   renderPieces();renderMarkers();
@@ -622,7 +596,7 @@ async function playComputerTurn(){
  await new Promise(resolve=>setTimeout(resolve,250));
  await Promise.all([
   transitionCameraTo(startingCamera,1100),
-  animateTurnLighting(false,1200)
+  animateTurnLighting(!isMoon,1200) // The light now belongs to the human's side.
  ]);
  if(sequence!==turnSequence)return;
  whiteCameraPosition=null;turnTransition=false;setCameraStyleControlsDisabled(false);controls.enabled=true;render();
@@ -639,8 +613,8 @@ function onBoardPointer(event){
  // This is more reliable on touchscreens than asking the thumb to hit tiny 3D meshes.
  const boardPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-(boardY+.035));
  const point=raycaster.ray.intersectPlane(boardPlane,new THREE.Vector3());
- if(!point||point.x< -4||point.x>=4||point.z< -4||point.z>=4)return;
- const file=Math.floor(point.x+4),row=Math.floor(4-point.z);
+ if(!point||point.x<= -4||point.x>4||point.z<= -4||point.z>4)return;
+ const file=Math.floor(4-point.x),row=Math.floor(4-point.z);
  if(file<0||file>7||row<0||row>7)return;
  const square=String.fromCharCode(97+file)+(8-row);
  const piece=game.piece_at(square),side=game.turn();
@@ -687,12 +661,22 @@ function applyCameraStyle(style){
   button.classList.toggle('selected',active);button.setAttribute('aria-pressed',String(active));
  });
 }
+function applyComputerLevel(level){
+ computerLevel=level;
+ try{localStorage.setItem('bbc-level',level)}catch(_storageError){}
+ document.querySelectorAll('[data-level]').forEach(button=>{
+  const active=button.dataset.level===level;
+  button.classList.toggle('selected',active);button.setAttribute('aria-pressed',String(active));
+ });
+}
 function setCameraStyleControlsDisabled(disabled){
  document.querySelectorAll('[data-camera-style]').forEach(button=>{button.disabled=disabled});
 }
 function wireExperienceControls(){
  document.querySelectorAll('[data-camera-style]').forEach(button=>button.addEventListener('click',()=>applyCameraStyle(button.dataset.cameraStyle)));
  applyCameraStyle(cameraStyle);
+ document.querySelectorAll('[data-level]').forEach(button=>button.addEventListener('click',()=>applyComputerLevel(button.dataset.level)));
+ applyComputerLevel(computerLevel);
  document.querySelectorAll('[data-performance]').forEach(button=>button.addEventListener('click',()=>applyPerformanceMode(button.dataset.performance)));
  document.querySelector('#stars-toggle').addEventListener('click',()=>{performanceSettings.stars=!performanceSettings.stars;applySceneToggles()});
  document.querySelector('#glow-toggle').addEventListener('click',()=>{performanceSettings.glow=!performanceSettings.glow;applySceneToggles()});
@@ -717,6 +701,7 @@ function openSidePicker(){
 function beginMatch(side){
  playerSide=side;game.reset();selected=null;targets=[];announcedCharacterTurn=null;
  document.querySelector("#side-picker").hidden=true;
+ setHomeView(side);
  ui.hint.textContent=side==="w"?"You are Sun. Moon will reply after your moves.":"You are Moon. Sun will make the opening move.";
  render();
  if(game.turn()!==playerSide)void playComputerTurn();
@@ -725,18 +710,21 @@ document.querySelector("#reset-game").addEventListener("click",openSidePicker);
 document.querySelectorAll("[data-player-side]").forEach(button=>button.addEventListener("click",()=>beginMatch(button.dataset.playerSide)));
 document.querySelector("#result-new-game").addEventListener("click",openSidePicker);
 
-document.querySelector("#flip-board").addEventListener("click",()=>{flipped=!flipped;camera.position.set(flipped?-8:8,10,flipped?-11:11);controls.target.set(0,.1,0);controls.update();drawFrame()});
+document.querySelector("#flip-board").addEventListener("click",()=>setHomeView(camera.position.z<0?"b":"w"));
 document.querySelector("#camera-home").addEventListener("click",()=>{controls.reset();drawFrame()});
 document.querySelector("#flip-view").addEventListener("click",()=>{camera.position.set(-camera.position.x,camera.position.y,-camera.position.z);controls.update();drawFrame()});
 async function start(){
  startupStage="Loading the game modules";
- const [engineModule,threeModule,controlsModule]=await Promise.all([
+ const [engineModule,threeModule,controlsModule,geometryModule,piecesModule]=await Promise.all([
   import("../pkg/big_bang_chess_engine.js"),
   import("three"),
-  import("three/addons/controls/OrbitControls.js")
+  import("three/addons/controls/OrbitControls.js"),
+  import("three/addons/utils/BufferGeometryUtils.js"),
+  import("./pieces.js")
  ]);
  init=engineModule.default;ChessEngine=engineModule.ChessEngine;
  THREE=threeModule;OrbitControls=controlsModule.OrbitControls;
+ buildPiece=piecesModule.createPieceSet(THREE,geometryModule.mergeGeometries);
  startupStage="Loading the Rust/WebAssembly chess engine";
  await init();game=new ChessEngine();
  startupStage="Starting the phone graphics (WebGL 2)";

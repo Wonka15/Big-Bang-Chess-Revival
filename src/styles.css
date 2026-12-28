@@ -47,3 +47,7 @@ footer{display:flex;justify-content:space-between;color:#65718a;border-top:1px s
 .result-button{min-height:44px;padding:11px 22px;border:1px solid #d6ad69;border-radius:10px;background:#443622;color:#ffe3aa;font-weight:700;cursor:pointer}
 .result-button:hover,.result-button:focus-visible{outline:2px solid #ffe3aa;outline-offset:3px}
 @media(max-width:420px){.side-choices{grid-template-columns:1fr}.side-choice{min-height:112px}}
+
+/* 🟩 OPPONENT STRENGTH: Easy, Medium and Hard, above the side choice. */
+.level-options{display:flex;gap:8px;margin:0 0 14px}
+.level-options .setting-button{min-height:44px;font-size:12px}
