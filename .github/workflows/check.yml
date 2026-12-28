@@ -1,0 +1,28 @@
+# 🟩 WHAT THIS DOES: tests every pull request. It never deploys anything.
+name: Check pull request
+on:
+  pull_request:
+  push:
+    branches: ["agent/**"]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check JavaScript syntax
+        run: node --check src/app.js && node --check src/pieces.js
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Test the chess engine and the computer player
+        run: cargo test --manifest-path engine/Cargo.toml -- --nocapture --test-threads=1
+      - name: Build the browser engine
+        run: |
+          cargo install wasm-pack --locked
+          cd engine && wasm-pack build --target web --out-dir ../pkg --release
+      - name: Play the real game in Chrome
+        run: |
+          npm install --no-save playwright-core@1.56.1
+          node tests/browser-check.mjs

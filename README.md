@@ -26,8 +26,9 @@ The project is built with original code and newly created assets. It is not an o
 
 ## Features
 
-- **Play as Sun or Moon** — choose your side before starting a match; the built-in computer opponent takes the other side.
+- **Play as Sun or Moon** — choose your side before starting a match; the built-in computer opponent takes the other side, at Easy, Medium or Hard.
 - **Real chess rules** — the Rust engine validates legal moves and reports check, checkmate, and stalemate.
+- **Two low-poly armies** — Sun's pieces carry rays and flames, Moon's carry crescents and a star, on classic chess outlines.
 - **A living celestial board** — 3D pieces, starfield, celestial glow, and side-aware lighting.
 - **Sun and Moon personalities** — contextual status messages and changing reactions as the match develops.
 - **Advantage-responsive effects** — Sun's celebration grows with its material lead; a trailing Moon can darken into an eclipse as rain intensifies.
@@ -83,6 +84,13 @@ Check the browser JavaScript syntax:
 node --check src/app.js
 ```
 
+Play the real game in Chrome automatically (after building `pkg/` as below):
+
+```sh
+npm install --no-save playwright-core
+node tests/browser-check.mjs
+```
+
 Build the browser's WebAssembly engine:
 
 ```sh
@@ -130,6 +138,8 @@ The setup creates a local `.venv`; it does not replace or modify your system Pyt
 | --- | --- |
 | `index.html` | Browser page structure and interface elements |
 | `src/app.js` | Three.js scene, input handling, UI, and game presentation |
+| `src/pieces.js` | The low-poly chess pieces: shapes and colors |
+| `engine/src/computer.rs` | How the computer picks its moves |
 | `src/styles.css` | Visual styling and responsive layout |
 | `engine/` | Rust chess rules and game state |
 | `pkg/` | Generated WebAssembly package; rebuild it, do not edit it by hand |
