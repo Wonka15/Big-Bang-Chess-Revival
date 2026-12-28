@@ -24,3 +24,6 @@ blender/output/
 Thumbs.db
 .vscode/
 .idea/
+
+# Installed only to run tests/browser-check.mjs
+/node_modules/
